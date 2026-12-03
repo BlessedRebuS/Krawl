@@ -209,6 +209,14 @@ map:
   # Thunderforest apikey, MapTiler key. Also KRAWL_MAP_API_KEY_PARAM.
   api_key_param: "api_key"
 
+# Enrichment of each attacker IP (country, ASN and flags come from ip-api.com).
+enrichment:
+  # Optional VPNDetection key (free at https://app.vpndetection.io): an address
+  # its VPN, Tor or proxy flags catch is marked is_proxy, beside ip-api's proxy
+  # flag. Off while empty.
+  # Terms: https://vpndetection.io/terms. Also KRAWL_VPNDETECTION_API_KEY.
+  vpndetection_api_key: ""
+
 tarpit:
   enabled: false  # Opt-in: trap AI agents with slow responses and random text
   delay_seconds: 5  # Extra delay (seconds) added to each response when tarpit is active

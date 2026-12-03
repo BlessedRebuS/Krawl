@@ -263,6 +263,10 @@ class Config:
     # want `api_key`, Thunderforest `apikey`, MapTiler `key`.
     map_api_key_param: str = "api_key"
 
+    # Enrichment: a VPNDetection key adds its VPN, Tor and proxy flags to
+    # is_proxy. Off while empty.
+    vpndetection_api_key: str = ""
+
     # Analyzer settings
     http_risky_methods_threshold: float = 0.1
     violated_robots_threshold: float = 0.1
@@ -425,6 +429,7 @@ class Config:
         database = data.get("database", {})
         ipv6_cfg = data.get("ipv6", {})
         map_cfg = data.get("map", {})
+        enrichment = data.get("enrichment") or {}
         behavior = data.get("behavior", {})
         analyzer = data.get("analyzer") or {}
         detection = data.get("detection") or {}
@@ -580,6 +585,7 @@ class Config:
             map_tile_subdomains=map_cfg.get("subdomains", "abcd"),
             map_api_key=map_cfg.get("api_key", ""),
             map_api_key_param=map_cfg.get("api_key_param") or "api_key",
+            vpndetection_api_key=enrichment.get("vpndetection_api_key") or "",
             http_risky_methods_threshold=analyzer.get(
                 "http_risky_methods_threshold", 0.1
             ),

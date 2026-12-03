@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Geolocation utilities for IP lookups using ip-api.com.
+Geolocation utilities for IP lookups using ip-api.com, with VPNDetection's
+VPN, Tor and proxy flags when a key is set.
 """
 
 import ipaddress
@@ -8,6 +9,7 @@ from typing import Any
 
 import requests
 
+from config import get_config
 from logger import get_app_logger
 
 app_logger = get_app_logger()
@@ -72,7 +74,7 @@ def extract_geolocation_from_ip(ip_address: str) -> dict[str, Any] | None:
     if not geoloc_data:
         return None
 
-    return {
+    result = {
         "city": geoloc_data.get("city"),
         "country": geoloc_data.get("country"),
         "country_code": geoloc_data.get("countryCode"),
@@ -87,6 +89,50 @@ def extract_geolocation_from_ip(ip_address: str) -> dict[str, Any] | None:
         "is_proxy": geoloc_data.get("proxy"),
         "is_hosting": geoloc_data.get("hosting"),
     }
+
+    # VPNDetection only adds detections: ip-api's proxy flag stays when it has none.
+    api_key = get_config().vpndetection_api_key
+    if api_key and fetch_vpndetection_proxy_flag(ip_address, api_key):
+        result["is_proxy"] = True
+
+    return result
+
+
+# A relay such as iCloud Private Relay hides ordinary users, so it doesn't count.
+_VPNDETECTION_PROXY_FLAGS = (
+    "is_vpn",
+    "is_tor",
+    "is_resproxy",
+    "is_dcproxy",
+    "is_mobproxy",
+    "is_pubproxy",
+)
+
+
+def fetch_vpndetection_proxy_flag(ip_address: str, api_key: str) -> bool:
+    """
+    Whether VPNDetection flags the address as a VPN, a Tor node or a proxy.
+
+    A flag the answer leaves out counts as not flagged: the proxy flags come
+    only with a paid key, and an answer past the key's quota drops is_vpn.
+    False only means ip-api's flag stands, so a failed lookup is False too.
+    """
+    try:
+        response = requests.get(
+            f"https://api.vpndetection.io/{ip_address}",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Accept": "application/json",
+            },
+            timeout=5,
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as e:
+        app_logger.warning(f"VPNDetection lookup failed for {ip_address}: {e}")
+        return False
+
+    return any(data.get(flag) is True for flag in _VPNDETECTION_PROXY_FLAGS)
 
 
 # Geolocation is a property of the network, not the address. One /32 in this
