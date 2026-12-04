@@ -263,8 +263,9 @@ class Config:
     # want `api_key`, Thunderforest `apikey`, MapTiler `key`.
     map_api_key_param: str = "api_key"
 
-    # Enrichment: a VPNDetection key adds its VPN, Tor and proxy flags to
-    # is_proxy. Off while empty.
+    # Enrichment: VPNDetection's VPN, Tor and proxy flags added to is_proxy
+    # (opt-in). The key is optional; its VPN flag takes one.
+    vpndetection_enabled: bool = False
     vpndetection_api_key: str = ""
 
     # Analyzer settings
@@ -585,6 +586,7 @@ class Config:
             map_tile_subdomains=map_cfg.get("subdomains", "abcd"),
             map_api_key=map_cfg.get("api_key", ""),
             map_api_key_param=map_cfg.get("api_key_param") or "api_key",
+            vpndetection_enabled=bool(enrichment.get("vpndetection_enabled", False)),
             vpndetection_api_key=enrichment.get("vpndetection_api_key") or "",
             http_risky_methods_threshold=analyzer.get(
                 "http_risky_methods_threshold", 0.1

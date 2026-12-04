@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Geolocation utilities for IP lookups using ip-api.com, with VPNDetection's
-VPN, Tor and proxy flags when a key is set.
+VPN, Tor and proxy flags when it is enabled.
 """
 
 import ipaddress
@@ -91,8 +91,10 @@ def extract_geolocation_from_ip(ip_address: str) -> dict[str, Any] | None:
     }
 
     # VPNDetection only adds detections: ip-api's proxy flag stays when it has none.
-    api_key = get_config().vpndetection_api_key
-    if api_key and fetch_vpndetection_proxy_flag(ip_address, api_key):
+    config = get_config()
+    if config.vpndetection_enabled and fetch_vpndetection_proxy_flag(
+        ip_address, config.vpndetection_api_key
+    ):
         result["is_proxy"] = True
 
     return result
@@ -109,21 +111,21 @@ _VPNDETECTION_PROXY_FLAGS = (
 )
 
 
-def fetch_vpndetection_proxy_flag(ip_address: str, api_key: str) -> bool:
+def fetch_vpndetection_proxy_flag(ip_address: str, api_key: str | None) -> bool:
     """
     Whether VPNDetection flags the address as a VPN, a Tor node or a proxy.
 
-    A flag the answer leaves out counts as not flagged: the proxy flags come
-    only with a paid key, and an answer past the key's quota drops is_vpn.
-    False only means ip-api's flag stands, so a failed lookup is False too.
+    A flag the answer leaves out is unknown, never clean: the VPN flag takes a
+    key, the proxy flags a paid one, and an answer past the key's quota drops
+    is_vpn. False only means ip-api's flag stands, so a failed lookup is False too.
     """
+    headers = {"Accept": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     try:
         response = requests.get(
             f"https://api.vpndetection.io/{ip_address}",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Accept": "application/json",
-            },
+            headers=headers,
             timeout=5,
         )
         response.raise_for_status()

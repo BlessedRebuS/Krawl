@@ -211,10 +211,13 @@ map:
 
 # Enrichment of each attacker IP (country, ASN and flags come from ip-api.com).
 enrichment:
-  # Optional VPNDetection key (free at https://app.vpndetection.io): an address
-  # its VPN, Tor or proxy flags catch is marked is_proxy, beside ip-api's proxy
-  # flag. Off while empty.
-  # Terms: https://vpndetection.io/terms. Also KRAWL_VPNDETECTION_API_KEY.
+  # Opt-in: also look each attacker IP up on VPNDetection (https://vpndetection.io).
+  # An address its VPN, Tor or proxy flags catch is marked is_proxy, beside
+  # ip-api's proxy flag. Terms: https://vpndetection.io/terms.
+  # Also KRAWL_VPNDETECTION_ENABLED.
+  vpndetection_enabled: false
+  # Optional VPNDetection key, sent with each lookup; the VPN flag takes one,
+  # free at https://app.vpndetection.io. Also KRAWL_VPNDETECTION_API_KEY.
   vpndetection_api_key: ""
 
 tarpit:

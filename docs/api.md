@@ -10,7 +10,7 @@ Krawl calls a set of external APIs to enrich IP data, resolve geolocation, and c
 | Service | URL | Used for |
 |---------|-----|----------|
 | [ip-api.com](http://ip-api.com) | `http://ip-api.com/json/{ip}` | Country, city, ISP, ASN, proxy/hosting flags |
-| [VPNDetection](https://vpndetection.io) (optional) | `https://api.vpndetection.io/{ip}` | VPN, Tor and proxy flags for `is_proxy`, only with `enrichment.vpndetection_api_key` set |
+| [VPNDetection](https://vpndetection.io) (optional) | `https://api.vpndetection.io/{ip}` | VPN, Tor and proxy flags for `is_proxy`, only with `enrichment.vpndetection_enabled` set |
 
 - **Called by**: `fetch_ip_rep` background task (runs every 5 minutes)
 - **Timeout**: 5 seconds
@@ -18,7 +18,7 @@ Krawl calls a set of external APIs to enrich IP data, resolve geolocation, and c
 - **Caching**: Results are persisted to the database after enrichment — the API is only called once per IP.
 - **Fallback**: If the API is unreachable, the IP remains unenriched and is retried on the next task run.
 - **Note**: Private/internal IPs are skipped automatically.
-- **VPNDetection**: off unless `enrichment.vpndetection_api_key` (or `KRAWL_VPNDETECTION_API_KEY`) holds a key, free at [app.vpndetection.io](https://app.vpndetection.io) ([terms](https://vpndetection.io/terms)). An address it flags as a VPN, a Tor node or a proxy is marked `is_proxy` beside ip-api's flag; a failed lookup leaves ip-api's flag as it is.
+- **VPNDetection**: off unless `enrichment.vpndetection_enabled` (or `KRAWL_VPNDETECTION_ENABLED`) is `true`; each attacker IP is then also sent to its API ([terms](https://vpndetection.io/terms), [privacy](https://vpndetection.io/privacy)). Its VPN flag takes a key in `enrichment.vpndetection_api_key` (or `KRAWL_VPNDETECTION_API_KEY`), free at [app.vpndetection.io](https://app.vpndetection.io). An address it flags as a VPN, a Tor node or a proxy is marked `is_proxy` beside ip-api's flag; a flag it leaves out, or a failed lookup, leaves ip-api's flag as it is.
 
 ## IP Reputation
 

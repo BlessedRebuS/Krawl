@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """
-VPNDetection in IP enrichment: never called without a key, and only ever adding
+VPNDetection in IP enrichment: never called unless enabled, and only ever adding
 to ip-api's is_proxy, never clearing it.
 """
 
@@ -35,7 +35,7 @@ class _Response:
         return self._payload
 
 
-def _enrich(monkeypatch, key, answer, ip_api=IP_API):
+def _enrich(monkeypatch, key, answer, ip_api=IP_API, enabled=True):
     calls = []
 
     def fake_get(url, **kwargs):
@@ -46,15 +46,28 @@ def _enrich(monkeypatch, key, answer, ip_api=IP_API):
 
     monkeypatch.setattr(geo_utils.requests, "get", fake_get)
     monkeypatch.setattr(
-        geo_utils, "get_config", lambda: SimpleNamespace(vpndetection_api_key=key)
+        geo_utils,
+        "get_config",
+        lambda: SimpleNamespace(vpndetection_enabled=enabled, vpndetection_api_key=key),
     )
     return geo_utils.extract_geolocation_from_ip("185.220.101.1"), calls
 
 
-def test_no_key_never_calls_vpndetection(monkeypatch):
-    data, calls = _enrich(monkeypatch, "", {"is_vpn": True})
+def test_disabled_never_calls_vpndetection(monkeypatch):
+    data, calls = _enrich(monkeypatch, "k", {"is_vpn": True}, enabled=False)
     assert data["is_proxy"] is False
     assert [url for url, _ in calls if "vpndetection" in url] == []
+
+
+def test_enabled_without_key_sends_no_empty_bearer(monkeypatch):
+    # The key is optional: without one no Authorization header goes out, and a
+    # flag the answer leaves out leaves ip-api's flag as it is.
+    for key in ("", None):
+        data, calls = _enrich(monkeypatch, key, {"ip": "185.220.101.1"})
+        url, kwargs = calls[-1]
+        assert url == "https://api.vpndetection.io/185.220.101.1"
+        assert "Authorization" not in kwargs["headers"]
+        assert data["is_proxy"] is False
 
 
 def test_tor_node_is_marked_proxy_with_the_key_as_bearer(monkeypatch):
