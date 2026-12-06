@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Geolocation utilities for IP lookups using ip-api.com.
+Geolocation utilities for IP lookups using ip-api.com, and VPNDetection's
+VPN, Tor and proxy flags when it is enabled.
 """
 
 import ipaddress
@@ -87,6 +88,43 @@ def extract_geolocation_from_ip(ip_address: str) -> dict[str, Any] | None:
         "is_proxy": geoloc_data.get("proxy"),
         "is_hosting": geoloc_data.get("hosting"),
     }
+
+
+# A relay such as iCloud Private Relay hides ordinary users, so it doesn't count.
+_VPNDETECTION_PROXY_FLAGS = (
+    "is_vpn",
+    "is_tor",
+    "is_resproxy",
+    "is_dcproxy",
+    "is_mobproxy",
+    "is_pubproxy",
+)
+
+
+def fetch_vpndetection_proxy_flag(ip_address: str, api_key: str | None) -> bool | None:
+    """
+    Whether VPNDetection flags the address as a VPN, a Tor node or a proxy;
+    None when the lookup failed and should be asked again.
+
+    A flag the answer leaves out is unknown, never clean: the proxy flags take
+    a paid key. False only means VPNDetection adds nothing to ip-api's flag.
+    """
+    headers = {"Accept": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    try:
+        response = requests.get(
+            f"https://api.vpndetection.io/{ip_address}",
+            headers=headers,
+            timeout=5,
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as e:
+        app_logger.warning(f"VPNDetection lookup failed for {ip_address}: {e}")
+        return None
+
+    return any(data.get(flag) is True for flag in _VPNDETECTION_PROXY_FLAGS)
 
 
 # Geolocation is a property of the network, not the address. One /32 in this

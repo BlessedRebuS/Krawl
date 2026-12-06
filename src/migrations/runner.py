@@ -66,6 +66,8 @@ COLUMNS = [
     ("ip_stats", "pruned_previous", "INTEGER NOT NULL DEFAULT 0"),
     ("ip_stats", "pruned_since", "TIMESTAMP"),
     ("ip_stats", "pruned_total", "INTEGER NOT NULL DEFAULT 0"),
+    # VPNDetection enrichment: when it answered for the IP; NULL = not asked.
+    ("ip_stats", "vpn_checked", "TIMESTAMP"),
 ]
 
 # (index name, table, column) — created if the index is missing.

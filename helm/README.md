@@ -15,7 +15,7 @@ A Helm chart for deploying the Krawl honeypot application on Kubernetes.
 
 ```bash
 helm install krawl oci://ghcr.io/blessedrebus/krawl-chart \
-  --version 3.0.0 \
+  --version 3.0.1 \
   --namespace krawl-system \
   --create-namespace \
   -f values.yaml  # optional
@@ -499,6 +499,13 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 | `config.banlist.sources` | Upstream banlist URLs to fetch and merge | `[]` |
 | `config.banlist.refresh_interval` | Seconds between upstream fetches | `3600` |
 
+### Enrichment
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `config.enrichment.vpndetection_enabled` | Also look each newly seen IPv4 attacker up on VPNDetection and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
+| `config.enrichment.vpndetection_api_key` | Optional VPNDetection key; stored in a chart-managed Secret and injected as `KRAWL_VPNDETECTION_API_KEY` | `""` |
+
 ### Tarpit
 
 | Parameter | Description | Default |
@@ -578,7 +585,7 @@ kubectl get secret krawl-server -n krawl-system \
 ### Scalable with bundled PostgreSQL and Redis (default)
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.0 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
   --set replicaCount=3 \
   --set postgres.password=your-password \
   --set redis.password=your-redis-password \
@@ -588,7 +595,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.0 \
 ### Scalable with external PostgreSQL and Redis
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.0 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
   --set replicaCount=3 \
   --set postgres.enabled=false \
   --set postgres.host=your-postgres-host \
@@ -602,7 +609,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.0 \
 ### Standalone with custom settings
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.0 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
   --set mode=standalone \
   --set postgres.enabled=false \
   --set redis.enabled=false \
@@ -624,7 +631,7 @@ helm upgrade krawl ./helm \
 ## Upgrading
 
 ```bash
-helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.0 -f values.yaml
+helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 -f values.yaml
 ```
 
 ## Uninstalling

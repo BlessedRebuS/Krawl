@@ -20,7 +20,7 @@ All settings can be supplied as environment variables, which override `config.ya
 The variable name is `KRAWL_` plus the setting path in upper case, so `dashboard.password`
 becomes `KRAWL_DASHBOARD_PASSWORD`.
 
-<details>
+<details markdown>
 <summary><b>Server and link generation</b> (17 variables)</summary>
 
 How Krawl presents itself and shapes the maze of generated pages.
@@ -47,7 +47,7 @@ How Krawl presents itself and shapes the maze of generated pages.
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>Dashboard, metrics and logging</b> (14 variables)</summary>
 
 Dashboard access, cache warmup, Prometheus and log level.
@@ -71,7 +71,7 @@ Dashboard access, cache warmup, Prometheus and log level.
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>Database, retention, map and backups</b> (18 variables)</summary>
 
 Storage location, how long data is kept, and the dump job.
@@ -85,6 +85,8 @@ Storage location, how long data is kept, and the dump job.
 | `KRAWL_MAP_API_KEY` | Appended to every tile request as a query parameter — required by CARTO | _(empty)_ |
 | `KRAWL_MAP_TILE_SUBDOMAINS` | Letters substituted for `{s}` in the tile URL | `abcd` |
 | `KRAWL_MAP_API_KEY_PARAM` | Name of that query parameter (`api_key`, `apikey`, `key`) | `api_key` |
+| `KRAWL_VPNDETECTION_ENABLED` | Also look each newly seen IPv4 attacker up on [VPNDetection](https://vpndetection.io) and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
+| `KRAWL_VPNDETECTION_API_KEY` | Optional VPNDetection key, sent with each lookup; its VPN flag takes one | _(empty)_ |
 | `KRAWL_IPV6_IGNORE` | Drop IPv6 requests entirely: still logged to stdout, never persisted, ban-checked or exported | `false` |
 | `KRAWL_IPV6_PURGE_EXISTING` | Also delete existing IPv6 rows at the next nightly cleanup, 03:00 (irreversible; requires `KRAWL_IPV6_IGNORE`) | `false` |
 | `KRAWL_RETENTION_NON_SUSPICIOUS` | Keep non-suspicious logs, clean IPs and their history this long (`12h`, `30d`, `2w`, `6m`, `1y`) | `30d` |
@@ -99,7 +101,7 @@ Storage location, how long data is kept, and the dump job.
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>Traps: tarpit, deception pages and canary</b> (6 variables)</summary>
 
 Opt-in traps and the pages served to attackers.
@@ -115,7 +117,7 @@ Opt-in traps and the pages served to attackers.
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>Detection and background tasks</b> (10 variables)</summary>
 
 Where the YARA rules and fake replies live, and how many rows each scheduled
@@ -137,7 +139,7 @@ suit a 256Mi pod.
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>IP reputation analyzer</b> (6 variables)</summary>
 
 Thresholds that decide how an IP gets classified.
@@ -156,7 +158,7 @@ Thresholds that decide how an IP gets classified.
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>Threat-intel capture</b> (4 variables)</summary>
 
 Fuzzy-hash captured payloads (files and flagged request bodies) and group
@@ -177,7 +179,7 @@ digests into recurring-pattern campaigns.
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>Banlist and ignored IPs</b> (4 variables)</summary>
 
 Sharing banlists with other instances, and traffic to never track.
@@ -191,7 +193,7 @@ Sharing banlists with other instances, and traffic to never track.
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>AI-generated deception pages</b> (10 variables)</summary>
 
 See the [AI Generation documentation](ai_generation.md).
@@ -211,7 +213,7 @@ See the [AI Generation documentation](ai_generation.md).
 
 </details>
 
-<details>
+<details markdown>
 <summary><b>Scalable mode: PostgreSQL and Redis</b> (13 variables)</summary>
 
 Only used when `KRAWL_MODE=scalable`. See [Deployment Modes](deployment-modes.md).

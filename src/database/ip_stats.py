@@ -31,6 +31,9 @@ applogger = get_app_logger()
 # coarse lower-bound to bound the timed-out candidate scan.
 _MAX_BAN_MULTIPLIER = 1024
 
+# How long after its last request an IP is still worth a VPNDetection lookup.
+VPN_CHECK_WINDOW = timedelta(hours=1)
+
 
 def _publish_ban_change(sanitized_ip: str, banned: bool) -> None:
     """Make a manual ban/unban visible to the two caches in front of the query.
@@ -593,6 +596,11 @@ class IpStatsRepo:
             sanitized_ip = sanitize_ip(ip)
             ip_stats = session.query(IpStats).filter(IpStats.ip == sanitized_ip).first()
             if ip_stats:
+                # VPNDetection's verdict outranks ip-api's: a flag it set is
+                # not reset by a geolocation write that lands afterwards.
+                if ip_stats.vpn_checked and ip_stats.is_proxy:
+                    is_proxy = True
+                    list_on = {**list_on, "is_proxy": True}
                 ip_stats.country_code = country_code
                 ip_stats.asn = asn
                 ip_stats.asn_org = asn_org
@@ -661,6 +669,54 @@ class IpStatsRepo:
                 .all()
             )
             return [ip[0] for ip in ips]
+        finally:
+            self._db.close_session()
+
+    def get_ips_needing_vpn_check(self, limit: int = 50) -> list[str]:
+        """
+        IPv4 addresses VPNDetection has not answered for yet, newest activity first.
+
+        Only IPs seen within VPN_CHECK_WINDOW count. That keeps the history out
+        (turning the feature on does not backfill the whole table) and bounds
+        the retries: an IP whose lookups keep failing drops out once it goes
+        quiet, and comes back if it is seen again.
+
+        IPv6 is left out: the verdict is per address, and one /48 can hold
+        tens of thousands of them.
+        """
+        session = self._db.session
+        try:
+            ips = (
+                session.query(IpStats.ip)
+                .filter(
+                    IpStats.vpn_checked.is_(None),
+                    IpStats.last_seen >= datetime.now() - VPN_CHECK_WINDOW,
+                    ~IpStats.ip.contains(":"),
+                )
+                .order_by(IpStats.last_seen.desc())
+                .limit(limit)
+                .all()
+            )
+            return [ip[0] for ip in ips]
+        finally:
+            self._db.close_session()
+
+    def set_vpn_check(self, ip: str, flagged: bool) -> None:
+        """Record VPNDetection's answer; it only ever sets is_proxy, never clears it."""
+        session = self._db.session
+        try:
+            ip_stats = (
+                session.query(IpStats).filter(IpStats.ip == sanitize_ip(ip)).first()
+            )
+            if ip_stats:
+                ip_stats.vpn_checked = datetime.now()
+                if flagged:
+                    ip_stats.is_proxy = True
+                    ip_stats.list_on = {**(ip_stats.list_on or {}), "is_proxy": True}
+                session.commit()
+        except Exception:
+            session.rollback()
+            raise
         finally:
             self._db.close_session()
 
