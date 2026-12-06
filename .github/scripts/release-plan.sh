@@ -5,16 +5,10 @@
 #   BRANCH         dev or main
 #   CHART_VERSION  `version` from helm/Chart.yaml, plain x.y.z
 #   APP_VERSION    `appVersion` from helm/Chart.yaml, must equal CHART_VERSION
-#   EXISTING       newline-separated tag names: git tags plus release tag
-#                  names, drafts included. Duplicates are fine.
-#   TAGGED         newline-separated git tags only. A draft release has a
-#                  name in EXISTING but no tag yet.
+#   EXISTING       git tags plus release tag names (drafts included), one per line
+#   TAGGED         git tags only, one per line
 #
-# Outputs (key=value appended to $GITHUB_OUTPUT):
-#   build, release, tag, version, base_version, prerelease, latest,
-#   notes_start_tag
-#
-# Kept free of git and gh calls so release-plan.test.sh can exercise it.
+# Outputs go to $GITHUB_OUTPUT. Test: bash .github/scripts/release-plan.test.sh
 set -euo pipefail
 
 die() {
@@ -41,8 +35,7 @@ case "${BRANCH:-}" in
     ;;
 esac
 
-# latest follows the highest stable version. A hotfix on an older line must not
-# pull it back from a newer release, drafts included: their image is out.
+# A hotfix on an older line must not pull latest back from a newer release.
 if [ "$latest" = true ]; then
   highest="$({
     grep -E "$STABLE" <<< "${EXISTING:-}" || true
@@ -57,18 +50,15 @@ else
   release=true
 fi
 
-# dev rebuilds on every push so the -dev image follows the branch. main builds
-# a version once: rebuilding would overwrite an image people already pulled.
+# main builds a version once; dev rebuilds on every push.
 build=true
 if [ "$BRANCH" = main ] && [ "$release" = false ]; then
   build=false
   echo "::warning::$tag is already released: nothing is built or published. Bump the version in helm/Chart.yaml to ship this change."
 fi
 
-# Highest stable tag strictly below this version, so the notes of a stable
-# release do not start at its own -dev tag, and a hotfix on an older line does
-# not start at a newer one. Taken from real git tags: the notes cannot start at
-# the name of a draft that was never published.
+# Highest stable git tag below this version. Drafts have no tag, so they are
+# not candidates.
 notes_start_tag="$(
   {
     grep -E "$STABLE" <<< "${TAGGED:-}" || true

@@ -1,7 +1,6 @@
 name: Package and Push Helm Chart
 
-# Called by release.yml, which decides the version. No push trigger, for the
-# same reason as docker-build-push.yml. Run it by hand for a one-off version.
+# Called by release.yml. No push trigger: it could overwrite a released chart.
 on:
   workflow_call:
     inputs:
@@ -42,8 +41,6 @@ jobs:
 
       - name: Set Helm chart version and package
         run: |
-          # The chart and the image built by docker-build-push.yml share one
-          # version, so the packaged chart pulls the image of the same build.
           sed -i "s/^version:.*/version: ${CHART_VERSION}/" ./helm/Chart.yaml
           sed -i "s/^appVersion:.*/appVersion: ${CHART_VERSION}/" ./helm/Chart.yaml
           helm package ./helm
@@ -51,7 +48,6 @@ jobs:
       - name: Push Helm chart to registry
         run: helm push "krawl-chart-${CHART_VERSION}.tgz" "oci://${REGISTRY}"
 
-      # release.yml attaches this file to the GitHub release.
       - name: Upload packaged chart
         uses: actions/upload-artifact@v4
         with:
