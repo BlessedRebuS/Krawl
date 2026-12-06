@@ -124,6 +124,8 @@ data:
       attribution: {{ .Values.config.map.attribution | quote }}
       subdomains: {{ .Values.config.map.subdomains | quote }}
       api_key_param: {{ .Values.config.map.api_key_param | default "api_key" | quote }}
+    enrichment:
+      vpndetection_enabled: {{ .Values.config.enrichment.vpndetection_enabled }}
     tarpit:
       enabled: {{ .Values.config.tarpit.enabled }}
       delay_seconds: {{ .Values.config.tarpit.delay_seconds }}

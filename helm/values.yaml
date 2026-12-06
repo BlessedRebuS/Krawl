@@ -383,6 +383,18 @@ config:
     # as KRAWL_MAP_API_KEY. Use mapExistingSecret to supply your own instead.
     api_key: ""   # served in the page source; restrict it by domain
 
+  # Enrichment of each attacker IP (country, ASN and flags come from ip-api.com).
+  enrichment:
+    # Opt-in: also look each attacker IP up on VPNDetection (https://vpndetection.io).
+    # An address its VPN, Tor or proxy flags catch is marked is_proxy, beside
+    # ip-api's proxy flag. IPv4 only, and only IPs seen after it is turned on.
+    # Terms: https://vpndetection.io/terms.
+    vpndetection_enabled: false
+    # Optional; the VPN flag takes one, free at https://app.vpndetection.io.
+    # Never lands in the ConfigMap: it becomes a chart-managed Secret injected
+    # as KRAWL_VPNDETECTION_API_KEY.
+    vpndetection_api_key: ""
+
   tarpit:
     enabled: false  # Opt-in: trap AI agents with slow responses and random text
     delay_seconds: 5  # Extra delay (seconds) added to each response when tarpit is active

@@ -499,6 +499,13 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 | `config.banlist.sources` | Upstream banlist URLs to fetch and merge | `[]` |
 | `config.banlist.refresh_interval` | Seconds between upstream fetches | `3600` |
 
+### Enrichment
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `config.enrichment.vpndetection_enabled` | Also look each newly seen IPv4 attacker up on VPNDetection and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
+| `config.enrichment.vpndetection_api_key` | Optional VPNDetection key; stored in a chart-managed Secret and injected as `KRAWL_VPNDETECTION_API_KEY` | `""` |
+
 ### Tarpit
 
 | Parameter | Description | Default |
