@@ -85,6 +85,8 @@ Storage location, how long data is kept, and the dump job.
 | `KRAWL_MAP_API_KEY` | Appended to every tile request as a query parameter — required by CARTO | _(empty)_ |
 | `KRAWL_MAP_TILE_SUBDOMAINS` | Letters substituted for `{s}` in the tile URL | `abcd` |
 | `KRAWL_MAP_API_KEY_PARAM` | Name of that query parameter (`api_key`, `apikey`, `key`) | `api_key` |
+| `KRAWL_VPNDETECTION_ENABLED` | Also look each newly seen IPv4 attacker up on [VPNDetection](https://vpndetection.io) and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
+| `KRAWL_VPNDETECTION_API_KEY` | Optional VPNDetection key, sent with each lookup; its VPN flag takes one | _(empty)_ |
 | `KRAWL_IPV6_IGNORE` | Drop IPv6 requests entirely: still logged to stdout, never persisted, ban-checked or exported | `false` |
 | `KRAWL_IPV6_PURGE_EXISTING` | Also delete existing IPv6 rows at the next nightly cleanup, 03:00 (irreversible; requires `KRAWL_IPV6_IGNORE`) | `false` |
 | `KRAWL_RETENTION_NON_SUSPICIOUS` | Keep non-suspicious logs, clean IPs and their history this long (`12h`, `30d`, `2w`, `6m`, `1y`) | `30d` |
