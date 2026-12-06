@@ -23,7 +23,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart \
 
 ### From the Helm Repository
 
-For tools that do not support OCI registries. It lists stable releases only.
+For tools that do not support OCI registries. It lists stable releases only, from 3.0.1 onwards.
 
 ```bash
 helm repo add krawl https://blessedrebus.github.io/Krawl/charts

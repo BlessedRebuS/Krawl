@@ -46,7 +46,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # A release event points at the tagged commit, which can be behind main.
+      # Build the site from main so publishing a release never rolls the docs
+      # back.
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'release' && 'main' || '' }}
 
       # Same venv approach as pr-checks.yml: setup-python has no build for
       # the runner's distro.

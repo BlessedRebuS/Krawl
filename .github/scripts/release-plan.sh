@@ -7,6 +7,8 @@
 #   APP_VERSION    `appVersion` from helm/Chart.yaml, must equal CHART_VERSION
 #   EXISTING       newline-separated tag names: git tags plus release tag
 #                  names, drafts included. Duplicates are fine.
+#   TAGGED         newline-separated git tags only. A draft release has a
+#                  name in EXISTING but no tag yet.
 #
 # Outputs (key=value appended to $GITHUB_OUTPUT):
 #   build, release, tag, version, base_version, prerelease, latest,
@@ -39,6 +41,16 @@ case "${BRANCH:-}" in
     ;;
 esac
 
+# latest follows the highest stable version. A hotfix on an older line must not
+# pull it back from a newer release, drafts included: their image is out.
+if [ "$latest" = true ]; then
+  highest="$({
+    grep -E "$STABLE" <<< "${EXISTING:-}" || true
+    echo "v$V"
+  } | sort -V | tail -n1)"
+  [ "$highest" = "v$V" ] || latest=false
+fi
+
 if grep -qxF "$tag" <<< "${EXISTING:-}"; then
   release=false
 else
@@ -55,10 +67,11 @@ fi
 
 # Highest stable tag strictly below this version, so the notes of a stable
 # release do not start at its own -dev tag, and a hotfix on an older line does
-# not start at a newer one.
+# not start at a newer one. Taken from real git tags: the notes cannot start at
+# the name of a draft that was never published.
 notes_start_tag="$(
   {
-    grep -E "$STABLE" <<< "${EXISTING:-}" || true
+    grep -E "$STABLE" <<< "${TAGGED:-}" || true
     echo "v$V"
   } | sort -V -u | awk -v t="v$V" '$0 == t { print prev; exit } { prev = $0 }'
 )"

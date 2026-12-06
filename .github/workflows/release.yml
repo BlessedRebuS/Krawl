@@ -82,7 +82,16 @@ jobs:
           TAGS="$(git ls-remote --tags --refs origin | sed 's#.*refs/tags/##')"
           RELEASES="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')"
 
+          # The manifest is bumped by hand with the chart. Check it here,
+          # before anything is built: a forgotten bump must not leave an image
+          # published with no release behind it.
+          if [ "$(grep -cF "/krawl:${CHART_VERSION}\"" kubernetes/krawl-all-in-one-deploy.yaml)" != "1" ]; then
+            echo "::error::kubernetes/krawl-all-in-one-deploy.yaml does not use image tag ${CHART_VERSION}; bump it together with helm/Chart.yaml"
+            exit 1
+          fi
+
           export CHART_VERSION APP_VERSION
+          export TAGGED="${TAGS}"
           export EXISTING="${TAGS}"$'\n'"${RELEASES}"
           bash .github/scripts/release-plan.sh
 
@@ -136,8 +145,8 @@ jobs:
           path: dist
 
       # The checked-in manifest, not a chart render: the chart's templates set
-      # no namespace, the manifest carries its own. It is bumped by hand with
-      # the chart, so refuse to release if that was forgotten.
+      # no namespace, the manifest carries its own. The plan job already
+      # checked it was bumped; this confirms the rewrite to the release tag.
       - name: Prepare the Kubernetes manifest
         run: |
           set -euo pipefail
@@ -145,7 +154,7 @@ jobs:
           sed -E "s#(/krawl):${BASE_VERSION}\"#\1:${VERSION}\"#" \
             kubernetes/krawl-all-in-one-deploy.yaml > "$OUT"
           if [ "$(grep -cF "/krawl:${VERSION}\"" "$OUT")" != "1" ]; then
-            echo "::error::kubernetes/krawl-all-in-one-deploy.yaml was not bumped to ${BASE_VERSION}"
+            echo "::error::could not pin kubernetes/krawl-all-in-one-deploy.yaml to image tag ${VERSION}"
             exit 1
           fi
 
@@ -192,4 +201,14 @@ jobs:
             ARGS+=(--draft)
           fi
 
-          gh release create "$TAG" dist/* "${ARGS[@]}"
+          URL="$(gh release create "$TAG" dist/* "${ARGS[@]}")"
+
+          {
+            if [ "$PRERELEASE" = "true" ]; then
+              echo "Published pre-release $TAG: $URL"
+            else
+              echo "Created draft release $TAG: $URL"
+              echo
+              echo "Publish it from the releases page to create the tag. Publishing also starts the Docs workflow, which adds this version to the Helm repository on GitHub Pages. If that run is rejected, the github-pages environment does not allow v* tags yet: run the Docs workflow by hand from main instead."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

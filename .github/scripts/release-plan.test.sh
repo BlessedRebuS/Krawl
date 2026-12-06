@@ -15,8 +15,12 @@ run() {
   local branch="$2" chart="$3" app="$4"
   shift 4
   : > "$OUT"
+  local existing
+  existing="$(printf '%s\n' "$@")"
+  # TAGS_ONLY, when set, stands for the tags that exist in git; without it
+  # every existing name is a real tag.
   BRANCH="$branch" CHART_VERSION="$chart" APP_VERSION="$app" \
-    EXISTING="$(printf '%s\n' "$@")" GITHUB_OUTPUT="$OUT" \
+    EXISTING="$existing" TAGGED="${TAGS_ONLY-$existing}" GITHUB_OUTPUT="$OUT" \
     bash "$SCRIPT" > "$LOG" 2>&1
   RC=$?
 }
@@ -71,6 +75,16 @@ expect notes_start_tag v2.10.0
 
 run "hotfix below a newer release" main 3.0.1 3.0.1 v3.0.0 v3.1.0
 expect_ok
+expect notes_start_tag v3.0.0
+
+run "hotfix below a newer release does not take latest" main 3.0.1 3.0.1 v3.0.0 v3.1.0
+expect_ok
+expect latest false
+
+# A draft has a release name but no git tag yet; notes cannot start from it.
+TAGS_ONLY="v3.0.0" run "unpublished draft is not a notes start tag" main 3.0.2 3.0.2 v3.0.0 v3.0.1
+expect_ok
+expect release true
 expect notes_start_tag v3.0.0
 
 run "first release ever" main 1.0.0 1.0.0
