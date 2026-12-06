@@ -94,6 +94,10 @@ jobs:
         # GITHUB_TOKEN is read-only for PRs from forks, so we can only push back
         # to branches that live in this repository.
         if: ${{ needs.changes.outputs.code == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          # Passed through the environment, never interpolated into the script:
+          # a branch name is attacker-chosen text and would run as shell code.
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           if [ -z "$(git status --porcelain)" ]; then
             echo "No formatting/lint changes to commit."
@@ -106,7 +110,7 @@ jobs:
           # "[skip ci]" stops this bot commit from re-triggering the PR workflow,
           # which would otherwise spawn a second run that needs maintainer approval.
           git commit -m "style: apply ruff --fix and black auto-fixes [skip ci]"
-          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          git push origin "HEAD:${HEAD_REF}"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       - name: Ruff lint & security check

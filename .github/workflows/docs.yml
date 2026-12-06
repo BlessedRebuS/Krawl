@@ -5,6 +5,14 @@ name: Docs
 # The config builder page is generated from config.yaml and src/config.py.
 # Never add a pull_request trigger: this runs on a self-hosted runner with
 # Pages deploy rights, so fork code must not reach it.
+#
+# It also serves a classic Helm repository at <site>/charts, rebuilt on every
+# deploy from the chart attached to each published stable release, for
+# `helm repo add`. Pre-releases are available from the OCI registry only.
+# A run started by publishing a release deploys from the tag, so the
+# github-pages environment must allow the tag pattern v* (Settings →
+# Environments → github-pages → Deployment branches and tags). Until it does,
+# run this workflow by hand from main after publishing a release.
 
 on:
   push:
@@ -17,6 +25,9 @@ on:
       - 'src/config.py'
       - 'scripts/docs_hooks.py'
       - '.github/workflows/docs.yml'
+  release:
+    types:
+      - published
   workflow_dispatch:
 
 permissions:
@@ -35,7 +46,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # A release event points at the tagged commit, which can be behind main.
+      # Build the site from main so publishing a release never rolls the docs
+      # back.
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'release' && 'main' || '' }}
 
       # Same venv approach as pr-checks.yml: setup-python has no build for
       # the runner's distro.
@@ -46,6 +62,27 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/docs-venv"
           "$RUNNER_TEMP/docs-venv/bin/pip" install -q mkdocs-material==9.8.1
           "$RUNNER_TEMP/docs-venv/bin/mkdocs" build --strict -d "$RUNNER_TEMP/site"
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: 'latest'
+
+      # The site is a build artifact with no history, so the whole index is
+      # rebuilt each time. A failed download fails the deploy: a version
+      # silently missing from the index is worse than a late one.
+      - name: Build the Helm repository index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/site/charts"
+          cd "$RUNNER_TEMP/site/charts"
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq '.[] | select(.draft or .prerelease | not) | .assets[]
+                  | select(.name | test("^krawl-chart-.*\\.tgz$")) | .browser_download_url' \
+            | xargs -r -n1 curl -fsSLO
+          helm repo index . --url https://blessedrebus.github.io/Krawl/charts
 
       - uses: actions/configure-pages@v5
 

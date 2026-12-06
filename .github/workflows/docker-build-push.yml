@@ -1,20 +1,35 @@
 name: Build and Push Docker Image
 
+# Called by release.yml, which decides the tag. There is no push trigger here
+# on purpose: a build that fires on its own could overwrite the image of a
+# version that is already released. Run it by hand for a one-off tag.
 on:
-  push:
-    branches:
-      - main
-      - dev
-      - github-actions-ci
-    paths:
-      - 'src/**'
-      - 'helm/Chart.yaml'
-      - 'config.yaml'
-      - 'Dockerfile'
-      - 'requirements.txt'
-      - 'entrypoint.sh'
-      - '.github/workflows/docker-build-push.yml'
+  workflow_call:
+    inputs:
+      version:
+        description: Image tag to push, e.g. 3.0.1 or 3.0.1-dev.
+        required: true
+        type: string
+      latest:
+        description: Also move the latest tag to this image.
+        required: false
+        default: false
+        type: boolean
+    outputs:
+      digest:
+        description: Digest of the pushed multi-arch image (sha256:...).
+        value: ${{ jobs.build-and-push.outputs.digest }}
   workflow_dispatch:
+    inputs:
+      version:
+        description: Image tag to push, e.g. 3.0.1-mybranch.
+        required: true
+        type: string
+      latest:
+        description: Also move the latest tag to this image.
+        required: false
+        default: false
+        type: boolean
 
 env:
   REGISTRY: ${{ vars.DOCKER_REGISTRY }}
@@ -26,6 +41,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
 
     steps:
       - name: Checkout repository
@@ -44,25 +61,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract appVersion from Chart.yaml and determine tags
-        id: tags
-        run: |
-          APP_VERSION=$(grep '^appVersion:' helm/Chart.yaml | awk '{print $2}' | tr -d '"' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          
-          if [ -z "$APP_VERSION" ]; then
-            echo "Error: Could not extract appVersion from Chart.yaml"
-            exit 1
-          fi
-          
-          if [[ "${{ github.ref_name }}" == "main" ]]; then
-            TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${APP_VERSION},${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
-          else
-            TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${APP_VERSION}-${{ github.ref_name }}"
-          fi
-          
-          echo "tags=$TAGS" >> $GITHUB_OUTPUT
-          echo "app_version=$APP_VERSION" >> $GITHUB_OUTPUT
-
       - name: Extract metadata (tags, labels)
         id: meta
         uses: docker/metadata-action@v5
@@ -72,16 +70,21 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           labels: |
-            org.opencontainers.image.version=${{ steps.tags.outputs.app_version }}
+            org.opencontainers.image.version=${{ inputs.version }}
 
       - name: Build and push Docker image
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.tags.outputs.tags }}
+          # The second line is empty unless latest is requested; empty entries
+          # are ignored.
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ inputs.version }}
+            ${{ inputs.latest && format('{0}/{1}:latest', env.REGISTRY, env.IMAGE_NAME) || '' }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
           provenance: false
@@ -90,6 +93,7 @@ jobs:
           cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache,mode=max
 
       - name: Image digest
-        run: |
-          echo "Image built and pushed with tags:"
-          echo "${{ steps.tags.outputs.tags }}"
+        env:
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "Pushed ${REGISTRY}/${IMAGE_NAME}:${VERSION} (${DIGEST})"
