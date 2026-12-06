@@ -38,6 +38,9 @@ env:
 jobs:
   build-and-push:
     runs-on: self-hosted
+    # A healthy build takes a few minutes. Without this a stuck push holds the
+    # runner, and every job queued behind it, for up to six hours.
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -51,8 +54,16 @@ jobs:
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
+      # The build cache stays in this named builder on the runner between
+      # runs (keep-state). It used to be exported to the registry after every
+      # build; that upload started hanging once a base-image update made every
+      # layer new, and it blocked the job after the image was already pushed.
+      # BuildKit garbage-collects the cache itself, so it needs no pruning.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          name: krawl-builder
+          keep-state: true
 
       - name: Log in to Container Registry
         uses: docker/login-action@v3
@@ -89,8 +100,6 @@ jobs:
           annotations: ${{ steps.meta.outputs.annotations }}
           provenance: false
           sbom: false
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache,mode=max
 
       - name: Image digest
         env:
