@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Geolocation utilities for IP lookups using ip-api.com, with VPNDetection's
+Geolocation utilities for IP lookups using ip-api.com, and VPNDetection's
 VPN, Tor and proxy flags when it is enabled.
 """
 
@@ -9,7 +9,6 @@ from typing import Any
 
 import requests
 
-from config import get_config
 from logger import get_app_logger
 
 app_logger = get_app_logger()
@@ -74,7 +73,7 @@ def extract_geolocation_from_ip(ip_address: str) -> dict[str, Any] | None:
     if not geoloc_data:
         return None
 
-    result = {
+    return {
         "city": geoloc_data.get("city"),
         "country": geoloc_data.get("country"),
         "country_code": geoloc_data.get("countryCode"),
@@ -90,15 +89,6 @@ def extract_geolocation_from_ip(ip_address: str) -> dict[str, Any] | None:
         "is_hosting": geoloc_data.get("hosting"),
     }
 
-    # VPNDetection only adds detections: ip-api's proxy flag stays when it has none.
-    config = get_config()
-    if config.vpndetection_enabled and fetch_vpndetection_proxy_flag(
-        ip_address, config.vpndetection_api_key
-    ):
-        result["is_proxy"] = True
-
-    return result
-
 
 # A relay such as iCloud Private Relay hides ordinary users, so it doesn't count.
 _VPNDETECTION_PROXY_FLAGS = (
@@ -111,13 +101,13 @@ _VPNDETECTION_PROXY_FLAGS = (
 )
 
 
-def fetch_vpndetection_proxy_flag(ip_address: str, api_key: str | None) -> bool:
+def fetch_vpndetection_proxy_flag(ip_address: str, api_key: str | None) -> bool | None:
     """
-    Whether VPNDetection flags the address as a VPN, a Tor node or a proxy.
+    Whether VPNDetection flags the address as a VPN, a Tor node or a proxy;
+    None when the lookup failed and should be asked again.
 
-    A flag the answer leaves out is unknown, never clean: the VPN flag takes a
-    key, the proxy flags a paid one, and an answer past the key's quota drops
-    is_vpn. False only means ip-api's flag stands, so a failed lookup is False too.
+    A flag the answer leaves out is unknown, never clean: the proxy flags take
+    a paid key. False only means VPNDetection adds nothing to ip-api's flag.
     """
     headers = {"Accept": "application/json"}
     if api_key:
@@ -132,7 +122,7 @@ def fetch_vpndetection_proxy_flag(ip_address: str, api_key: str | None) -> bool:
         data = response.json()
     except (requests.RequestException, ValueError) as e:
         app_logger.warning(f"VPNDetection lookup failed for {ip_address}: {e}")
-        return False
+        return None
 
     return any(data.get(flag) is True for flag in _VPNDETECTION_PROXY_FLAGS)
 

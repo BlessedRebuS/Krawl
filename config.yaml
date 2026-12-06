@@ -213,7 +213,8 @@ map:
 enrichment:
   # Opt-in: also look each attacker IP up on VPNDetection (https://vpndetection.io).
   # An address its VPN, Tor or proxy flags catch is marked is_proxy, beside
-  # ip-api's proxy flag. Terms: https://vpndetection.io/terms.
+  # ip-api's proxy flag. IPv4 only, and only IPs seen after it is turned on.
+  # Terms: https://vpndetection.io/terms.
   # Also KRAWL_VPNDETECTION_ENABLED.
   vpndetection_enabled: false
   # Optional VPNDetection key, sent with each lookup; the VPN flag takes one,
