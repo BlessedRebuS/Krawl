@@ -1,0 +1,195 @@
+name: Build and Release
+
+# One pipeline owns the image, the chart and the GitHub release, so a release
+# always says exactly which image it shipped and a failed build means no
+# release.
+#
+# The version in helm/Chart.yaml drives everything:
+#
+#   branch  version already released?  build            release
+#   dev     no                         X.Y.Z-dev        tag vX.Y.Z-dev, pre-release
+#   dev     yes                        X.Y.Z-dev again  none
+#   main    no                         X.Y.Z + latest   draft vX.Y.Z
+#   main    yes                        nothing          none (warning in the run)
+#
+# The decision lives in .github/scripts/release-plan.sh, which has its own
+# test: bash .github/scripts/release-plan.test.sh
+#
+# The stable release is a draft: its tag is created, on the commit that was
+# built, when someone publishes it from the releases page.
+on:
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - 'src/**'
+      - 'helm/**'
+      - 'kubernetes/krawl-all-in-one-deploy.yaml'
+      - 'config.yaml'
+      - 'Dockerfile'
+      - 'requirements.txt'
+      - 'entrypoint.sh'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/docker-build-push.yml'
+      - '.github/workflows/helm-package-push.yml'
+      - '.github/scripts/release-plan.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two runs on one branch would race to push the same image tag and to create
+# the same release. Queue them; never cancel a release halfway.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: self-hosted
+    # write, not read: draft releases are invisible to a read-only token, and
+    # missing a draft would rebuild over an image that is already out.
+    permissions:
+      contents: write
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      release: ${{ steps.plan.outputs.release }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      base_version: ${{ steps.plan.outputs.base_version }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      latest: ${{ steps.plan.outputs.latest }}
+      notes_start_tag: ${{ steps.plan.outputs.notes_start_tag }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Decide what to build and release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          chart_field() { grep "^$1:" helm/Chart.yaml | awk '{print $2}' | tr -d '"'; }
+
+          # Separate assignments so a failing command stops the job instead of
+          # leaving a shorter list behind.
+          CHART_VERSION="$(chart_field version)"
+          APP_VERSION="$(chart_field appVersion)"
+          TAGS="$(git ls-remote --tags --refs origin | sed 's#.*refs/tags/##')"
+          RELEASES="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')"
+
+          export CHART_VERSION APP_VERSION
+          export EXISTING="${TAGS}"$'\n'"${RELEASES}"
+          bash .github/scripts/release-plan.sh
+
+  image:
+    name: Image
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-build-push.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      latest: ${{ needs.plan.outputs.latest == 'true' }}
+
+  chart:
+    name: Chart
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/helm-package-push.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+
+  release:
+    name: Release
+    needs: [plan, image, chart]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: self-hosted
+    permissions:
+      contents: write
+      packages: read
+    env:
+      REGISTRY: ${{ vars.DOCKER_REGISTRY }}
+      IMAGE: ${{ vars.DOCKER_REGISTRY }}/${{ vars.DOCKER_IMAGE_NAME }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      BASE_VERSION: ${{ needs.plan.outputs.base_version }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+      NOTES_START_TAG: ${{ needs.plan.outputs.notes_start_tag }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download packaged chart
+        uses: actions/download-artifact@v4
+        with:
+          name: helm-chart
+          path: dist
+
+      # The checked-in manifest, not a chart render: the chart's templates set
+      # no namespace, the manifest carries its own. It is bumped by hand with
+      # the chart, so refuse to release if that was forgotten.
+      - name: Prepare the Kubernetes manifest
+        run: |
+          set -euo pipefail
+          OUT="dist/krawl-${VERSION}.yaml"
+          sed -E "s#(/krawl):${BASE_VERSION}\"#\1:${VERSION}\"#" \
+            kubernetes/krawl-all-in-one-deploy.yaml > "$OUT"
+          if [ "$(grep -cF "/krawl:${VERSION}\"" "$OUT")" != "1" ]; then
+            echo "::error::kubernetes/krawl-all-in-one-deploy.yaml was not bumped to ${BASE_VERSION}"
+            exit 1
+          fi
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate the image SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}@${{ needs.image.outputs.digest }}
+          format: spdx-json
+          output-file: dist/krawl-${{ needs.plan.outputs.version }}.sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Write checksums
+        run: cd dist && sha256sum -- * > checksums.txt
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          HEADER="## Install
+
+          Image: \`${IMAGE}:${VERSION}\` (\`${IMAGE}@${DIGEST}\`)
+
+          Helm: \`helm install krawl oci://${REGISTRY}/krawl-chart --version ${VERSION}\`
+          "
+
+          ARGS=(--target "$GITHUB_SHA" --title "$TAG" --notes "$HEADER" --generate-notes)
+          if [ -n "$NOTES_START_TAG" ]; then
+            ARGS+=(--notes-start-tag "$NOTES_START_TAG")
+          fi
+          if [ "$PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease --latest=false)
+          else
+            # The tag is created when the draft is published.
+            ARGS+=(--draft)
+          fi
+
+          gh release create "$TAG" dist/* "${ARGS[@]}"
