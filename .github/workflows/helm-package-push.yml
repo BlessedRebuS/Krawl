@@ -1,18 +1,24 @@
 name: Package and Push Helm Chart
 
+# Called by release.yml, which decides the version. No push trigger, for the
+# same reason as docker-build-push.yml. Run it by hand for a one-off version.
 on:
-  push:
-    branches:
-      - main
-      - dev
-      - github-actions-ci
-    paths:
-      - 'helm/**'
-      - '.github/workflows/helm-package-push.yml'
+  workflow_call:
+    inputs:
+      version:
+        description: Chart version and appVersion to package, e.g. 3.0.1 or 3.0.1-dev.
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      version:
+        description: Chart version and appVersion to package, e.g. 3.0.1-mybranch.
+        required: true
+        type: string
 
 env:
   REGISTRY: ${{ vars.DOCKER_REGISTRY }}
+  CHART_VERSION: ${{ inputs.version }}
 
 jobs:
   package-and-push:
@@ -33,38 +39,22 @@ jobs:
       - name: Log in to Container Registry
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io --username ${{ github.actor }} --password-stdin
-        
+
       - name: Set Helm chart version and package
         run: |
-          CHART_NAME=$(grep '^name:' ./helm/Chart.yaml | awk '{print $2}')
-          BASE_VERSION=$(grep '^version:' ./helm/Chart.yaml | awk '{print $2}')
-          BASE_APP_VERSION=$(grep '^appVersion:' ./helm/Chart.yaml | awk '{print $2}' | tr -d '"')
-          
-          if [[ "${{ github.ref_name }}" == "main" ]]; then
-            CHART_VERSION="${BASE_VERSION}"
-            APP_VERSION="${BASE_APP_VERSION}"
-          else
-            CHART_VERSION="${BASE_VERSION}-${{ github.ref_name }}"
-            APP_VERSION="${BASE_APP_VERSION}-${{ github.ref_name }}"
-          fi
-          
-          # Keep the packaged chart and the image produced by
-          # docker-build-push.yml on the same branch-specific tag.
+          # The chart and the image built by docker-build-push.yml share one
+          # version, so the packaged chart pulls the image of the same build.
           sed -i "s/^version:.*/version: ${CHART_VERSION}/" ./helm/Chart.yaml
-          sed -i "s/^appVersion:.*/appVersion: ${APP_VERSION}/" ./helm/Chart.yaml
-          
-          # Package the helm chart
+          sed -i "s/^appVersion:.*/appVersion: ${CHART_VERSION}/" ./helm/Chart.yaml
           helm package ./helm
-          
-          echo "CHART_NAME=${CHART_NAME}" >> $GITHUB_ENV
-          echo "CHART_VERSION=${CHART_VERSION}" >> $GITHUB_ENV
 
       - name: Push Helm chart to registry
-        run: |
-          helm push ${{ env.CHART_NAME }}-${{ env.CHART_VERSION }}.tgz oci://${{ env.REGISTRY }}
+        run: helm push "krawl-chart-${CHART_VERSION}.tgz" "oci://${REGISTRY}"
 
-      - name: Chart pushed
-        run: |
-          CHART_VERSION=$(grep '^version:' ./helm/Chart.yaml | awk '{print $2}')
-          CHART_FILE=$(grep '^name:' ./helm/Chart.yaml | awk '{print $2}')
-          echo "Chart pushed: ${CHART_FILE}:${CHART_VERSION}"
+      # release.yml attaches this file to the GitHub release.
+      - name: Upload packaged chart
+        uses: actions/upload-artifact@v4
+        with:
+          name: helm-chart
+          path: krawl-chart-${{ inputs.version }}.tgz
+          if-no-files-found: error
