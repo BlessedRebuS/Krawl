@@ -1,10 +1,6 @@
 name: Build and Release
 
-# One pipeline owns the image, the chart and the GitHub release, so a release
-# always says exactly which image it shipped and a failed build means no
-# release.
-#
-# The version in helm/Chart.yaml drives everything:
+# The version in helm/Chart.yaml drives the image, the chart and the release:
 #
 #   branch  version already released?  build            release
 #   dev     no                         X.Y.Z-dev        tag vX.Y.Z-dev, pre-release
@@ -12,11 +8,7 @@ name: Build and Release
 #   main    no                         X.Y.Z + latest   draft vX.Y.Z
 #   main    yes                        nothing          none (warning in the run)
 #
-# The decision lives in .github/scripts/release-plan.sh, which has its own
-# test: bash .github/scripts/release-plan.test.sh
-#
-# The stable release is a draft: its tag is created, on the commit that was
-# built, when someone publishes it from the releases page.
+# The decision lives in .github/scripts/release-plan.sh.
 on:
   push:
     branches:
@@ -39,8 +31,6 @@ on:
 permissions:
   contents: read
 
-# Two runs on one branch would race to push the same image tag and to create
-# the same release. Queue them; never cancel a release halfway.
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
@@ -49,8 +39,7 @@ jobs:
   plan:
     name: Plan
     runs-on: self-hosted
-    # write, not read: draft releases are invisible to a read-only token, and
-    # missing a draft would rebuild over an image that is already out.
+    # write: draft releases are invisible to a read-only token.
     permissions:
       contents: write
     outputs:
@@ -75,16 +64,12 @@ jobs:
           set -euo pipefail
           chart_field() { grep "^$1:" helm/Chart.yaml | awk '{print $2}' | tr -d '"'; }
 
-          # Separate assignments so a failing command stops the job instead of
-          # leaving a shorter list behind.
           CHART_VERSION="$(chart_field version)"
           APP_VERSION="$(chart_field appVersion)"
           TAGS="$(git ls-remote --tags --refs origin | sed 's#.*refs/tags/##')"
           RELEASES="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')"
 
-          # The manifest is bumped by hand with the chart. Check it here,
-          # before anything is built: a forgotten bump must not leave an image
-          # published with no release behind it.
+          # Fail before building if the manifest was not bumped with the chart.
           if [ "$(grep -cF "/krawl:${CHART_VERSION}\"" kubernetes/krawl-all-in-one-deploy.yaml)" != "1" ]; then
             echo "::error::kubernetes/krawl-all-in-one-deploy.yaml does not use image tag ${CHART_VERSION}; bump it together with helm/Chart.yaml"
             exit 1
@@ -144,9 +129,6 @@ jobs:
           name: helm-chart
           path: dist
 
-      # The checked-in manifest, not a chart render: the chart's templates set
-      # no namespace, the manifest carries its own. The plan job already
-      # checked it was bumped; this confirms the rewrite to the release tag.
       - name: Prepare the Kubernetes manifest
         run: |
           set -euo pipefail
@@ -197,7 +179,6 @@ jobs:
           if [ "$PRERELEASE" = "true" ]; then
             ARGS+=(--prerelease --latest=false)
           else
-            # The tag is created when the draft is published.
             ARGS+=(--draft)
           fi
 

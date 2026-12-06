@@ -6,13 +6,9 @@ name: Docs
 # Never add a pull_request trigger: this runs on a self-hosted runner with
 # Pages deploy rights, so fork code must not reach it.
 #
-# It also serves a classic Helm repository at <site>/charts, rebuilt on every
-# deploy from the chart attached to each published stable release, for
-# `helm repo add`. Pre-releases are available from the OCI registry only.
-# A run started by publishing a release deploys from the tag, so the
-# github-pages environment must allow the tag pattern v* (Settings →
-# Environments → github-pages → Deployment branches and tags). Until it does,
-# run this workflow by hand from main after publishing a release.
+# Also serves a Helm repository at <site>/charts, built from the charts of
+# published stable releases. Release-triggered runs deploy from the tag, so
+# the github-pages environment must allow the tag pattern v*.
 
 on:
   push:
@@ -47,8 +43,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # A release event points at the tagged commit, which can be behind main.
-      # Build the site from main so publishing a release never rolls the docs
-      # back.
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event_name == 'release' && 'main' || '' }}
@@ -68,9 +62,6 @@ jobs:
         with:
           version: 'latest'
 
-      # The site is a build artifact with no history, so the whole index is
-      # rebuilt each time. A failed download fails the deploy: a version
-      # silently missing from the index is worse than a late one.
       - name: Build the Helm repository index
         env:
           GH_TOKEN: ${{ github.token }}

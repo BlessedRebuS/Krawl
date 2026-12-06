@@ -95,8 +95,7 @@ jobs:
         # to branches that live in this repository.
         if: ${{ needs.changes.outputs.code == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
         env:
-          # Passed through the environment, never interpolated into the script:
-          # a branch name is attacker-chosen text and would run as shell code.
+          # Via env, not inline: a branch name is untrusted text.
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           if [ -z "$(git status --porcelain)" ]; then

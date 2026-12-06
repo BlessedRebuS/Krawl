@@ -17,8 +17,7 @@ run() {
   : > "$OUT"
   local existing
   existing="$(printf '%s\n' "$@")"
-  # TAGS_ONLY, when set, stands for the tags that exist in git; without it
-  # every existing name is a real tag.
+  # TAGS_ONLY overrides which of the existing names are real git tags.
   BRANCH="$branch" CHART_VERSION="$chart" APP_VERSION="$app" \
     EXISTING="$existing" TAGGED="${TAGS_ONLY-$existing}" GITHUB_OUTPUT="$OUT" \
     bash "$SCRIPT" > "$LOG" 2>&1
