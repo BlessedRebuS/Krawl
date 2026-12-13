@@ -133,6 +133,13 @@ spec:
               name: {{ (include "krawl.map.secret" . | fromJson).name }}
               key: {{ (include "krawl.map.secret" . | fromJson).key }}
         {{- end }}
+        {{- if .Values.config.enrichment.vpndetection_api_key }}
+        - name: KRAWL_VPNDETECTION_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "krawl.fullname" . }}-enrichment
+              key: vpndetection-api-key
+        {{- end }}
         {{- $canary := include "krawl.canary.secret" . | fromJson }}
         {{- if $canary.name }}
         - name: KRAWL_CANARY_TOKEN_URL

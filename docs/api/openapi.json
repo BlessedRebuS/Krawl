@@ -3,7 +3,7 @@
   "info": {
     "title": "Krawl Dashboard API",
     "description": "API endpoints for the Krawl honeypot dashboard.\n\nEndpoints marked with a lock icon require authentication. Authenticate via `POST /api/auth` to obtain a session cookie.",
-    "version": "3.0.0"
+    "version": "3.0.1"
   },
   "paths": {
     "/<DASHBOARD-PATH>/api/auth": {

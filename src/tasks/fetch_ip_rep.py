@@ -1,7 +1,12 @@
 import requests
 
+from config import get_config
 from database import get_database
-from geo_utils import extract_geolocation_shared, fetch_blocklist_data
+from geo_utils import (
+    extract_geolocation_shared,
+    fetch_blocklist_data,
+    fetch_vpndetection_proxy_flag,
+)
 from logger import get_app_logger
 from sanitizer import sanitize_dict, sanitize_for_storage
 
@@ -18,6 +23,25 @@ TASK_CONFIG = {
     # Calls a third-party reputation API; N pods means N times the quota.
     "single_pod": True,
 }
+
+
+def check_vpn_flags(db_manager, app_logger, config) -> None:
+    """
+    VPNDetection pass, independent of geolocation: its failures never hold
+    back country or map data, and an unanswered IP is simply asked again on
+    the next run while it stays active.
+    """
+    failures = 0
+    for ip in db_manager.ip_stats.get_ips_needing_vpn_check(limit=50):
+        flagged = fetch_vpndetection_proxy_flag(ip, config.vpndetection_api_key)
+        if flagged is None:
+            failures += 1
+            # Down, rate limited or out of quota: stop asking until the next run.
+            if failures >= 3:
+                app_logger.warning("VPNDetection keeps failing; pass stopped.")
+                break
+            continue
+        db_manager.ip_stats.set_vpn_check(ip, flagged)
 
 
 def main():
@@ -107,3 +131,10 @@ def main():
             app_logger.warning(f"Failed to fetch geolocation for {ip}: {e}")
         except Exception as e:
             app_logger.error(f"Error processing IP {ip}: {e}")
+
+    config = get_config()
+    if config.vpndetection_enabled:
+        try:
+            check_vpn_flags(db_manager, app_logger, config)
+        except Exception as e:
+            app_logger.error(f"VPNDetection pass failed: {e}")

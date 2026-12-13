@@ -294,6 +294,8 @@ class IpStats(Base):
     )
     is_proxy: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     is_hosting: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # When VPNDetection answered for this IP; NULL = not asked yet.
+    vpn_checked: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     list_on: Mapped[dict[str, str] | None] = mapped_column(JSON, nullable=True)
 
     # Reputation fields (populated by future enrichment)

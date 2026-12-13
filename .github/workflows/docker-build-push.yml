@@ -1,20 +1,33 @@
 name: Build and Push Docker Image
 
+# Called by release.yml. No push trigger: it could overwrite a released image.
 on:
-  push:
-    branches:
-      - main
-      - dev
-      - github-actions-ci
-    paths:
-      - 'src/**'
-      - 'helm/Chart.yaml'
-      - 'config.yaml'
-      - 'Dockerfile'
-      - 'requirements.txt'
-      - 'entrypoint.sh'
-      - '.github/workflows/docker-build-push.yml'
+  workflow_call:
+    inputs:
+      version:
+        description: Image tag to push, e.g. 3.0.1 or 3.0.1-dev.
+        required: true
+        type: string
+      latest:
+        description: Also move the latest tag to this image.
+        required: false
+        default: false
+        type: boolean
+    outputs:
+      digest:
+        description: Digest of the pushed multi-arch image (sha256:...).
+        value: ${{ jobs.build-and-push.outputs.digest }}
   workflow_dispatch:
+    inputs:
+      version:
+        description: Image tag to push, e.g. 3.0.1-mybranch.
+        required: true
+        type: string
+      latest:
+        description: Also move the latest tag to this image.
+        required: false
+        default: false
+        type: boolean
 
 env:
   REGISTRY: ${{ vars.DOCKER_REGISTRY }}
@@ -23,9 +36,12 @@ env:
 jobs:
   build-and-push:
     runs-on: self-hosted
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
 
     steps:
       - name: Checkout repository
@@ -34,8 +50,12 @@ jobs:
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
+      # The build cache lives in this builder on the runner, not in the registry.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          name: krawl-builder
+          keep-state: true
 
       - name: Log in to Container Registry
         uses: docker/login-action@v3
@@ -43,25 +63,6 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract appVersion from Chart.yaml and determine tags
-        id: tags
-        run: |
-          APP_VERSION=$(grep '^appVersion:' helm/Chart.yaml | awk '{print $2}' | tr -d '"' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          
-          if [ -z "$APP_VERSION" ]; then
-            echo "Error: Could not extract appVersion from Chart.yaml"
-            exit 1
-          fi
-          
-          if [[ "${{ github.ref_name }}" == "main" ]]; then
-            TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${APP_VERSION},${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
-          else
-            TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${APP_VERSION}-${{ github.ref_name }}"
-          fi
-          
-          echo "tags=$TAGS" >> $GITHUB_OUTPUT
-          echo "app_version=$APP_VERSION" >> $GITHUB_OUTPUT
 
       - name: Extract metadata (tags, labels)
         id: meta
@@ -72,24 +73,26 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           labels: |
-            org.opencontainers.image.version=${{ steps.tags.outputs.app_version }}
+            org.opencontainers.image.version=${{ inputs.version }}
 
       - name: Build and push Docker image
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.tags.outputs.tags }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ inputs.version }}
+            ${{ inputs.latest && format('{0}/{1}:latest', env.REGISTRY, env.IMAGE_NAME) || '' }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
           provenance: false
           sbom: false
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache,mode=max
 
       - name: Image digest
-        run: |
-          echo "Image built and pushed with tags:"
-          echo "${{ steps.tags.outputs.tags }}"
+        env:
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "Pushed ${REGISTRY}/${IMAGE_NAME}:${VERSION} (${DIGEST})"

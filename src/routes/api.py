@@ -2148,6 +2148,7 @@ _CONFIG_SECTIONS = (
     "tarpit",
     "ai",
     "map",
+    "enrichment",
     "banlist",
     "backups",
     "deception",
@@ -2173,6 +2174,8 @@ _FIELD_SECTIONS = {
     "max_pages_limit": "crawl",
     "infinite_pages_for_malicious": "crawl",
     "ban_duration_seconds": "crawl",
+    "vpndetection_enabled": "enrichment",
+    "vpndetection_api_key": "enrichment",
 }
 
 
