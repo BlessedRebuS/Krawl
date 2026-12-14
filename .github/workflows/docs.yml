@@ -81,5 +81,8 @@ jobs:
         with:
           path: ${{ runner.temp }}/site
 
+      # Pages skips a commit it already deployed; a release tags the one main just did.
       - id: deployment
         uses: actions/deploy-pages@v4
+        env:
+          GITHUB_SHA: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
