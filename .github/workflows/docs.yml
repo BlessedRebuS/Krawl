@@ -7,23 +7,13 @@ name: Docs
 # Pages deploy rights, so fork code must not reach it.
 #
 # Also serves a Helm repository at <site>/charts, built from the charts of
-# published stable releases. Release-triggered runs deploy from the tag, so
-# the github-pages environment must allow the tag pattern v*.
+# published stable releases.
+# No push trigger: Pages deploys a commit once, and a release tags main's commit.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'docs/**'
-      - 'mkdocs.yml'
-      - 'config.yaml'
-      - 'src/config.py'
-      - 'scripts/docs_hooks.py'
-      - '.github/workflows/docs.yml'
   release:
     types:
-      - published
+      - released
   workflow_dispatch:
 
 permissions:
@@ -42,10 +32,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # A release event points at the tagged commit, which can be behind main.
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event_name == 'release' && 'main' || '' }}
 
       # Same venv approach as pr-checks.yml: setup-python has no build for
       # the runner's distro.
@@ -77,33 +64,9 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - id: upload
-        uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/site
 
-      # deploy-pages reuses the commit SHA, which Pages skips on release runs.
       - id: deployment
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
-          BUILD_VERSION: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          set -euo pipefail
-          oidc=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
-          created=$(gh api -X POST "repos/$GITHUB_REPOSITORY/pages/deployments" \
-            -F artifact_id="$ARTIFACT_ID" -f pages_build_version="$BUILD_VERSION" -f oidc_token="$oidc")
-          id=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("id") or d["status_url"].rsplit("/",1)[1])' <<<"$created")
-          echo "page_url=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["page_url"])' <<<"$created")" >> "$GITHUB_OUTPUT"
-          echo "Created deployment $id for $BUILD_VERSION"
-          for _ in $(seq 120); do
-            status=$(gh api "repos/$GITHUB_REPOSITORY/pages/deployments/$id" --jq .status)
-            echo "Status: $status"
-            case "$status" in
-              succeed) exit 0 ;;
-              deployment_failed|deployment_perms_error|deployment_content_failed|deployment_cancelled|deployment_lost) exit 1 ;;
-            esac
-            sleep 5
-          done
-          echo "Timed out waiting for the deployment"; exit 1
+        uses: actions/deploy-pages@v4
