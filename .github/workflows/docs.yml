@@ -77,12 +77,33 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v4
+      - id: upload
+        uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/site
 
-      # Pages skips a commit it already deployed; a release tags the one main just did.
+      # deploy-pages reuses the commit SHA, which Pages skips on release runs.
       - id: deployment
-        uses: actions/deploy-pages@v4
         env:
-          GITHUB_SHA: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          BUILD_VERSION: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          oidc=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
+          created=$(gh api -X POST "repos/$GITHUB_REPOSITORY/pages/deployments" \
+            -F artifact_id="$ARTIFACT_ID" -f pages_build_version="$BUILD_VERSION" -f oidc_token="$oidc")
+          id=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("id") or d["status_url"].rsplit("/",1)[1])' <<<"$created")
+          echo "page_url=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["page_url"])' <<<"$created")" >> "$GITHUB_OUTPUT"
+          echo "Created deployment $id for $BUILD_VERSION"
+          for _ in $(seq 120); do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/pages/deployments/$id" --jq .status)
+            echo "Status: $status"
+            case "$status" in
+              succeed) exit 0 ;;
+              deployment_failed|deployment_perms_error|deployment_content_failed|deployment_cancelled|deployment_lost) exit 1 ;;
+            esac
+            sleep 5
+          done
+          echo "Timed out waiting for the deployment"; exit 1
