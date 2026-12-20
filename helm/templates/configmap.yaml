@@ -126,6 +126,9 @@ data:
       api_key_param: {{ .Values.config.map.api_key_param | default "api_key" | quote }}
     enrichment:
       vpndetection_enabled: {{ .Values.config.enrichment.vpndetection_enabled }}
+      offline_mmdb_enabled: {{ .Values.config.enrichment.offline_mmdb_enabled | default false }}
+      offline_mmdb_path: {{ .Values.config.enrichment.offline_mmdb_path | default "" | quote }}
+      offline_asn_mmdb_path: {{ .Values.config.enrichment.offline_asn_mmdb_path | default "" | quote }}
     tarpit:
       enabled: {{ .Values.config.tarpit.enabled }}
       delay_seconds: {{ .Values.config.tarpit.delay_seconds }}

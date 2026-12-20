@@ -268,6 +268,14 @@ class Config:
     vpndetection_enabled: bool = False
     vpndetection_api_key: str = ""
 
+    # Offline geolocation: read a local MMDB file instead of calling ip-api.
+    # offline_mmdb_path takes a GeoLite2-City or GeoLite2-Country layout file;
+    # offline_asn_mmdb_path optionally adds ASN and organisation from a
+    # GeoLite2-ASN layout file.
+    offline_mmdb_enabled: bool = False
+    offline_mmdb_path: str = ""
+    offline_asn_mmdb_path: str = ""
+
     # Analyzer settings
     http_risky_methods_threshold: float = 0.1
     violated_robots_threshold: float = 0.1
@@ -588,6 +596,9 @@ class Config:
             map_api_key_param=map_cfg.get("api_key_param") or "api_key",
             vpndetection_enabled=bool(enrichment.get("vpndetection_enabled", False)),
             vpndetection_api_key=enrichment.get("vpndetection_api_key") or "",
+            offline_mmdb_enabled=bool(enrichment.get("offline_mmdb_enabled", False)),
+            offline_mmdb_path=str(enrichment.get("offline_mmdb_path") or ""),
+            offline_asn_mmdb_path=str(enrichment.get("offline_asn_mmdb_path") or ""),
             http_risky_methods_threshold=analyzer.get(
                 "http_risky_methods_threshold", 0.1
             ),

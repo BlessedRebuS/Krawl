@@ -2176,6 +2176,9 @@ _FIELD_SECTIONS = {
     "ban_duration_seconds": "crawl",
     "vpndetection_enabled": "enrichment",
     "vpndetection_api_key": "enrichment",
+    "offline_mmdb_enabled": "enrichment",
+    "offline_mmdb_path": "enrichment",
+    "offline_asn_mmdb_path": "enrichment",
 }
 
 

@@ -518,6 +518,9 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 |-----------|-------------|---------|
 | `config.enrichment.vpndetection_enabled` | Also look each newly seen IPv4 attacker up on VPNDetection and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
 | `config.enrichment.vpndetection_api_key` | Optional VPNDetection key; stored in a chart-managed Secret and injected as `KRAWL_VPNDETECTION_API_KEY` | `""` |
+| `config.enrichment.offline_mmdb_enabled` | Read geolocation from local MMDB files instead of ip-api.com | `false` |
+| `config.enrichment.offline_mmdb_path` | Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout | `""` |
+| `config.enrichment.offline_asn_mmdb_path` | Optional path to a local MMDB file in the GeoLite2-ASN layout | `""` |
 
 ### Tarpit
 

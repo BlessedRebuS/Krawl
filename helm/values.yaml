@@ -394,6 +394,14 @@ config:
     # Never lands in the ConfigMap: it becomes a chart-managed Secret injected
     # as KRAWL_VPNDETECTION_API_KEY.
     vpndetection_api_key: ""
+    # Offline geolocation switch. Off (default): lookups go to ip-api.com.
+    # On: lookups read only from the local MMDB files below, and ip-api.com is
+    # never called. Mount the files into the pod yourself.
+    offline_mmdb_enabled: false
+    # Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout.
+    offline_mmdb_path: ""
+    # Optional path to a local MMDB file in the GeoLite2-ASN layout.
+    offline_asn_mmdb_path: ""
 
   tarpit:
     enabled: false  # Opt-in: trap AI agents with slow responses and random text

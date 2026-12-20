@@ -173,7 +173,9 @@ def test_disabled_runs_no_pass(monkeypatch):
     db = _db(IpStats(ip="198.51.100.1", last_seen=datetime.now(), latitude=1, longitude=1))
     monkeypatch.setattr(fetch_ip_rep, "get_database", lambda: db)
     monkeypatch.setattr(
-        fetch_ip_rep, "get_config", lambda: SimpleNamespace(vpndetection_enabled=False)
+        fetch_ip_rep, "get_config", lambda: SimpleNamespace(
+            vpndetection_enabled=False, offline_mmdb_enabled=False
+        )
     )
     monkeypatch.setattr(
         fetch_ip_rep,
