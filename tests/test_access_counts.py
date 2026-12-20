@@ -90,6 +90,47 @@ def test_export_honours_ban_overrides(tmp_path):
     ]
 
 
+def test_export_last_seen_age_filter_preserves_manual_force_bans(tmp_path):
+    initialize_database(str(tmp_path / "export_last_seen_age.db"))
+    db = get_database()
+    now = datetime.now()
+    db.session.add_all(
+        [
+            IpStats(
+                ip="192.0.2.10", total_requests=1, first_seen=now,
+                last_seen=now - timedelta(days=5), category="attacker",
+            ),
+            IpStats(
+                ip="192.0.2.11", total_requests=1, first_seen=now,
+                last_seen=now - timedelta(days=45), category="attacker",
+            ),
+            IpStats(
+                ip="192.0.2.12", total_requests=1, first_seen=now,
+                last_seen=now - timedelta(days=90), category="good_crawler",
+                ban_override=True,
+            ),
+            IpStats(
+                ip="192.0.2.13", total_requests=1, first_seen=now,
+                last_seen=now, category="attacker", ban_override=False,
+            ),
+            IpStats(
+                ip="192.0.2.14", total_requests=1, first_seen=now,
+                last_seen=now - timedelta(days=90), category="attacker",
+                manual_category=True,
+            ),
+        ]
+    )
+    db.session.commit()
+    db.close_session()
+
+    assert sorted(
+        db.ip_stats.get_ips_for_export(["attacker"], timedelta(days=30))
+    ) == ["192.0.2.10", "192.0.2.12", "192.0.2.14"]
+    assert sorted(db.ip_stats.get_ips_for_export(["attacker"])) == [
+        "192.0.2.10", "192.0.2.11", "192.0.2.12", "192.0.2.14"
+    ]
+
+
 def test_request_search_narrows_by_ip_and_host(tmp_path):
     initialize_database(str(tmp_path / "search.db"))
     db = get_database()

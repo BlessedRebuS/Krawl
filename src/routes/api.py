@@ -32,7 +32,7 @@ from auth_store import (
     is_valid_session,
     save_attempts,
 )
-from config import get_config
+from config import get_config, parse_duration_strict
 from dashboard_cache import (
     get_cached_table,
     invalidate_table_cache,
@@ -1199,6 +1199,9 @@ async def export_ips(
     fwtype: str = Query("raw"),
     merge_banlists: bool = Query(False),
     exclude_cdn: str = Query(""),
+    max_last_seen_age: str | None = Query(
+        None, description="Exclude automatically categorized IPs not seen within this duration (e.g. 30d). Manual force-bans are exempt."
+    ),
 ):
     valid_categories = {
         "attacker",
@@ -1210,6 +1213,11 @@ async def export_ips(
     cat_list = [c.strip() for c in categories.split(",") if c.strip()]
     if not cat_list or not all(c in valid_categories for c in cat_list):
         return JSONResponse(content={"error": "Invalid categories"}, status_code=400)
+
+    try:
+        inactivity_age = parse_duration_strict(max_last_seen_age)
+    except ValueError as exc:
+        return JSONResponse(content={"error": str(exc)}, status_code=400)
 
     from firewall import FORMATS, format_banlist
 
@@ -1227,7 +1235,9 @@ async def export_ips(
         ip_set: set[str] = set()
         if real_cats:
             ip_set.update(
-                await asyncio.to_thread(db.ip_stats.get_ips_for_export, real_cats)
+                await asyncio.to_thread(
+                    db.ip_stats.get_ips_for_export, real_cats, inactivity_age
+                )
             )
         if "timed_out" in cat_list:
             ip_set.update(

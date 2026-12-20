@@ -1420,6 +1420,24 @@
               "default": "",
               "title": "Exclude Cdn"
             }
+          },
+          {
+            "name": "max_last_seen_age",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclude automatically categorized IPs not seen within this duration (e.g. 30d). Manual force-bans are exempt.",
+              "title": "Max Last Seen Age"
+            },
+            "description": "Exclude automatically categorized IPs not seen within this duration (e.g. 30d). Manual force-bans are exempt."
           }
         ],
         "responses": {

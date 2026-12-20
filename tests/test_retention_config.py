@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from config import Config, format_duration, override_config_from_env, parse_duration
+from config import Config, format_duration, override_config_from_env, parse_duration, parse_duration_strict
 
 
 def _load(yaml_text: str) -> Config:
@@ -137,3 +137,11 @@ def test_invalid_legacy_env_does_not_override_yaml(monkeypatch):
 def test_blank_legacy_yaml_key_uses_default():
     cfg = _load("database:\n  retention_days:\n")
     assert cfg.retention_non_suspicious == timedelta(days=30)
+
+
+def test_parse_duration_strict_request_parameter():
+    assert parse_duration_strict("30d") == timedelta(days=30)
+    assert parse_duration_strict("0") is None
+    assert parse_duration_strict(None) is None
+    with pytest.raises(ValueError):
+        parse_duration_strict("not-a-duration")

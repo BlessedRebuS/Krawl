@@ -139,6 +139,20 @@ def parse_duration(value, default: timedelta | None) -> timedelta | None:
     return amount * _DURATION_UNITS[match[2] or "d"]
 
 
+def parse_duration_strict(value: str | None) -> timedelta | None:
+    """Parse an optional duration parameter, raising ValueError when invalid.
+
+    Unlike ``parse_duration``, this is intended for request parameters: invalid
+    user input must not silently disable a filter. Zero means no limit.
+    """
+    if value is None or value == "":
+        return None
+    normalized = str(value).strip().lower()
+    if not _DURATION_RE.fullmatch(normalized):
+        raise ValueError(f"Invalid duration: {value!r}")
+    return parse_duration(normalized, None)
+
+
 def format_duration(td: timedelta) -> str:
     """Inverse of parse_duration for display: the largest unit that divides exactly."""
     for unit in ("y", "w", "d", "h"):
