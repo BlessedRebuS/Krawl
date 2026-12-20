@@ -16,6 +16,7 @@ The `GET /api/export-ips` endpoint queries the database directly and returns a d
 | `fwtype` | No | Output format (default: `raw`) |
 | `merge_banlists` | No | Also include IPs pulled from the configured upstream banlists (default: `false`) |
 | `exclude_cdn` | No | Comma-separated CDN providers whose published ranges are dropped from the output |
+| `max_last_seen_age` | No | Filters for `Last Seen` by hours or days (10h, 30d)
 
 **Available categories:**
 
