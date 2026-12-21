@@ -7,23 +7,13 @@ name: Docs
 # Pages deploy rights, so fork code must not reach it.
 #
 # Also serves a Helm repository at <site>/charts, built from the charts of
-# published stable releases. Release-triggered runs deploy from the tag, so
-# the github-pages environment must allow the tag pattern v*.
+# published stable releases.
+# No push trigger: Pages deploys a commit once, and a release tags main's commit.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'docs/**'
-      - 'mkdocs.yml'
-      - 'config.yaml'
-      - 'src/config.py'
-      - 'scripts/docs_hooks.py'
-      - '.github/workflows/docs.yml'
   release:
     types:
-      - published
+      - released
   workflow_dispatch:
 
 permissions:
@@ -42,10 +32,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # A release event points at the tagged commit, which can be behind main.
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event_name == 'release' && 'main' || '' }}
 
       # Same venv approach as pr-checks.yml: setup-python has no build for
       # the runner's distro.
