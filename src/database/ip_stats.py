@@ -1549,23 +1549,33 @@ class IpStatsRepo:
         finally:
             self._db.close_session()
 
-    def get_ips_for_export(self, categories: list[str]) -> list[str]:
+    def get_ips_for_export(
+        self,
+        categories: list[str],
+        max_last_seen_age: timedelta | None = None,
+    ) -> list[str]:
         """
         Return IP strings filtered by categories, for banlist export.
         Only SELECT the ip column for minimal overhead.
-        Includes force-banned IPs (ban_override=True) regardless of category.
+        Includes force-banned IPs (ban_override=True) regardless of category
+        or last-seen age, and manually categorized IPs regardless of age.
         Excludes force-unbanned IPs (ban_override=False).
         """
         session = self._db.session
         try:
             # UNION, not OR: an OR across both seq-scans ip_stats (12s vs 14ms).
-            query = (
-                session.query(IpStats.ip)
-                .filter(
-                    IpStats.category.in_(categories),
-                    IpStats.ban_override.isnot(False),
+            categorized = session.query(IpStats.ip).filter(
+                IpStats.category.in_(categories),
+                IpStats.ban_override.isnot(False),
+            )
+            if max_last_seen_age is not None:
+                cutoff = datetime.now() - max_last_seen_age
+                categorized = categorized.filter(
+                    (IpStats.last_seen >= cutoff) | (IpStats.manual_category.is_(True))
                 )
-                .union(session.query(IpStats.ip).filter(IpStats.ban_override.is_(True)))
+
+            query = categorized.union(
+                session.query(IpStats.ip).filter(IpStats.ban_override.is_(True))
             )
             return [row.ip for row in query.all()]
         finally:

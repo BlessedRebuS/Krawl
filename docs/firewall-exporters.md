@@ -16,6 +16,7 @@ The `GET /api/export-ips` endpoint queries the database directly and returns a d
 | `fwtype` | No | Output format (default: `raw`) |
 | `merge_banlists` | No | Also include IPs pulled from the configured upstream banlists (default: `false`) |
 | `exclude_cdn` | No | Comma-separated CDN providers whose published ranges are dropped from the output |
+| `max_last_seen_age` | No | Leave out automatically categorized IPs not seen within this duration. See [Inactive IPs](#inactive-ips-max_last_seen_age). |
 
 **Available categories:**
 
@@ -25,6 +26,26 @@ The `GET /api/export-ips` endpoint queries the database directly and returns a d
 | `bad_crawler` | Non-compliant crawlers and bots violating robots.txt |
 | `regular_user` | Normal human visitors |
 | `good_crawler` | Legitimate web crawlers (Google, Bing, etc.) |
+
+**Inactive IPs (`max_last_seen_age`):**
+
+Krawl keeps an IP's category after the IP goes quiet, so without this parameter
+an attacker seen once months ago stays on every export. `max_last_seen_age`
+leaves out IPs whose last request is older than the given age, without changing
+their category or history:
+
+- Accepted values: `12h`, `30d`, `2w`, `6m` (30 days), `1y`, or a bare number of
+  days. `0` means no limit. Anything else returns HTTP 400.
+- Always kept: IPs you banned by hand and IPs whose category you set by hand.
+- Not filtered: `timed_out` IPs, which already expire after
+  `ban_duration_seconds`, and IPs merged from upstream banlists
+  (`merge_banlists`), which have no last-seen date.
+- The public banlist URL (`banlist.export_path`) takes the same parameter.
+
+```bash
+# Attackers and bad crawlers seen in the last 30 days, as CrowdSec decisions
+curl "https://your-krawl-instance/<DASHBOARD-PATH>/api/export-ips?categories=attacker,bad_crawler&max_last_seen_age=30d&fwtype=crowdsec"
+```
 
 **CDN exclusion (`exclude_cdn`):**
 
@@ -114,6 +135,10 @@ curl -fsS "<DASHBOARD-PATH>/api/export-ips?categories=attacker&fwtype=crowdsec" 
   -o /tmp/krawl_decisions.json
 cscli decisions import -i /tmp/krawl_decisions.json --format json
 ```
+
+Krawl keeps exporting an attacker for as long as it stays categorized, so each
+sync renews its decision. Add `&max_last_seen_age=30d` (or any age) to let IPs
+that stopped showing up drop out and expire in CrowdSec.
 
 An empty IP list returns an empty body rather than a header, so importing a
 quiet export is a no-op instead of an error. See `plugins/crowdsec/` for a
