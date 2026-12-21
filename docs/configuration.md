@@ -72,7 +72,7 @@ Dashboard access, cache warmup, Prometheus and log level.
 </details>
 
 <details markdown>
-<summary><b>Database, retention, map and backups</b> (18 variables)</summary>
+<summary><b>Database, retention, map and backups</b> (21 variables)</summary>
 
 Storage location, how long data is kept, and the dump job.
 
@@ -87,6 +87,9 @@ Storage location, how long data is kept, and the dump job.
 | `KRAWL_MAP_API_KEY_PARAM` | Name of that query parameter (`api_key`, `apikey`, `key`) | `api_key` |
 | `KRAWL_VPNDETECTION_ENABLED` | Also look each newly seen IPv4 attacker up on [VPNDetection](https://vpndetection.io) and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
 | `KRAWL_VPNDETECTION_API_KEY` | Optional VPNDetection key, sent with each lookup; its VPN flag takes one | _(empty)_ |
+| `KRAWL_OFFLINE_MMDB_ENABLED` | Offline geolocation: read a local MMDB file instead of calling ip-api.com | `false` |
+| `KRAWL_OFFLINE_MMDB_PATH` | Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout | _(empty)_ |
+| `KRAWL_OFFLINE_ASN_MMDB_PATH` | Optional path to a local MMDB file in the GeoLite2-ASN layout, for the ASN and organisation | _(empty)_ |
 | `KRAWL_IPV6_IGNORE` | Drop IPv6 requests entirely: still logged to stdout, never persisted, ban-checked or exported | `false` |
 | `KRAWL_IPV6_PURGE_EXISTING` | Also delete existing IPv6 rows at the next nightly cleanup, 03:00 (irreversible; requires `KRAWL_IPV6_IGNORE`) | `false` |
 | `KRAWL_RETENTION_NON_SUSPICIOUS` | Keep non-suspicious logs, clean IPs and their history this long (`12h`, `30d`, `2w`, `6m`, `1y`) | `30d` |

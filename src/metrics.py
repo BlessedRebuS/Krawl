@@ -253,7 +253,14 @@ def refresh_system(db) -> None:
     except Exception as e:
         app_logger.error(f"refresh_system: ips_needing_reevaluation failed: {e}")
     try:
-        unenriched_ips.set(len(db.ip_stats.get_unenriched_ips(limit=1000)))
+        unenriched_ips.set(
+            len(
+                db.ip_stats.get_unenriched_ips(
+                    limit=1000,
+                    country_only_ok=get_config().offline_mmdb_enabled,
+                )
+            )
+        )
     except Exception as e:
         app_logger.error(f"refresh_system: unenriched_ips failed: {e}")
 
