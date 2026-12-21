@@ -1200,7 +1200,13 @@ async def export_ips(
     merge_banlists: bool = Query(False),
     exclude_cdn: str = Query(""),
     max_last_seen_age: str | None = Query(
-        None, description="Exclude automatically categorized IPs not seen within this duration (e.g. 30d). Manual force-bans are exempt."
+        None,
+        description=(
+            "Exclude automatically categorized IPs not seen within this duration"
+            " (e.g. 12h, 30d, 2w, 6m, 1y; a bare number is days, 0 is no limit)."
+            " Manual bans and manually assigned categories are exempt; timed_out"
+            " and merged upstream banlists are not filtered."
+        ),
     ),
 ):
     valid_categories = {
