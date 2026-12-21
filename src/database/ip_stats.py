@@ -1571,8 +1571,7 @@ class IpStatsRepo:
             if max_last_seen_age is not None:
                 cutoff = datetime.now() - max_last_seen_age
                 categorized = categorized.filter(
-                    (IpStats.last_seen >= cutoff)
-                    | (IpStats.manual_category.is_(True))
+                    (IpStats.last_seen >= cutoff) | (IpStats.manual_category.is_(True))
                 )
 
             query = categorized.union(

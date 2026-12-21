@@ -97,25 +97,41 @@ def test_export_last_seen_age_filter_preserves_manual_force_bans(tmp_path):
     db.session.add_all(
         [
             IpStats(
-                ip="192.0.2.10", total_requests=1, first_seen=now,
-                last_seen=now - timedelta(days=5), category="attacker",
+                ip="192.0.2.10",
+                total_requests=1,
+                first_seen=now,
+                last_seen=now - timedelta(days=5),
+                category="attacker",
             ),
             IpStats(
-                ip="192.0.2.11", total_requests=1, first_seen=now,
-                last_seen=now - timedelta(days=45), category="attacker",
+                ip="192.0.2.11",
+                total_requests=1,
+                first_seen=now,
+                last_seen=now - timedelta(days=45),
+                category="attacker",
             ),
             IpStats(
-                ip="192.0.2.12", total_requests=1, first_seen=now,
-                last_seen=now - timedelta(days=90), category="good_crawler",
+                ip="192.0.2.12",
+                total_requests=1,
+                first_seen=now,
+                last_seen=now - timedelta(days=90),
+                category="good_crawler",
                 ban_override=True,
             ),
             IpStats(
-                ip="192.0.2.13", total_requests=1, first_seen=now,
-                last_seen=now, category="attacker", ban_override=False,
+                ip="192.0.2.13",
+                total_requests=1,
+                first_seen=now,
+                last_seen=now,
+                category="attacker",
+                ban_override=False,
             ),
             IpStats(
-                ip="192.0.2.14", total_requests=1, first_seen=now,
-                last_seen=now - timedelta(days=90), category="attacker",
+                ip="192.0.2.14",
+                total_requests=1,
+                first_seen=now,
+                last_seen=now - timedelta(days=90),
+                category="attacker",
                 manual_category=True,
             ),
         ]
@@ -123,11 +139,16 @@ def test_export_last_seen_age_filter_preserves_manual_force_bans(tmp_path):
     db.session.commit()
     db.close_session()
 
-    assert sorted(
-        db.ip_stats.get_ips_for_export(["attacker"], timedelta(days=30))
-    ) == ["192.0.2.10", "192.0.2.12", "192.0.2.14"]
+    assert sorted(db.ip_stats.get_ips_for_export(["attacker"], timedelta(days=30))) == [
+        "192.0.2.10",
+        "192.0.2.12",
+        "192.0.2.14",
+    ]
     assert sorted(db.ip_stats.get_ips_for_export(["attacker"])) == [
-        "192.0.2.10", "192.0.2.11", "192.0.2.12", "192.0.2.14"
+        "192.0.2.10",
+        "192.0.2.11",
+        "192.0.2.12",
+        "192.0.2.14",
     ]
 
 
