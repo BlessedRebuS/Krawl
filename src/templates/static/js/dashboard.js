@@ -394,7 +394,7 @@ document.addEventListener('alpine:init', () => {
         dashboardPath: window.__DASHBOARD_PATH__ || '',
 
         // Export IPs modal
-        exportModal: { show: false, categories: ['attacker'], fwtype: 'raw', error: '', loading: false, mergeBanlists: false, excludeCdn: ['cloudflare', 'fastly', 'cloudfront', 'google', 'bunny'] },
+        exportModal: { show: false, categories: ['attacker'], fwtype: 'raw', error: '', loading: false, mergeBanlists: false, maxLastSeenAge: '', excludeCdn: ['cloudflare', 'fastly', 'cloudfront', 'google', 'bunny'] },
         settingsModal: { show: false },
         banlistSources: [],
         showBanlistSources: false,
@@ -847,6 +847,9 @@ document.addEventListener('alpine:init', () => {
             if (this.exportModal.excludeCdn.length > 0) {
                 params.set('exclude_cdn', this.exportModal.excludeCdn.slice().sort().join(','));
             }
+            if (this.exportModal.maxLastSeenAge) {
+                params.set('max_last_seen_age', this.exportModal.maxLastSeenAge);
+            }
             return `${window.location.origin}${this.dashboardPath}/api/export-ips?${params}`;
         },
 
@@ -880,6 +883,9 @@ document.addEventListener('alpine:init', () => {
                 }
                 if (this.exportModal.excludeCdn.length > 0) {
                     params.set('exclude_cdn', this.exportModal.excludeCdn.join(','));
+                }
+                if (this.exportModal.maxLastSeenAge) {
+                    params.set('max_last_seen_age', this.exportModal.maxLastSeenAge);
                 }
                 const resp = await fetch(`${this.dashboardPath}/api/export-ips?${params}`, {
                     credentials: 'same-origin',
