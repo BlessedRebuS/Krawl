@@ -205,6 +205,17 @@ extraEnvFrom: []
 #  - secretRef:
 #      name: krawl-external-secrets
 
+# Extra volumes and mounts for the Krawl container, e.g. the MMDB files for
+# config.enrichment.offline_mmdb_path, which the chart does not ship.
+extraVolumes: []
+#  - name: geoip
+#    persistentVolumeClaim:
+#      claimName: krawl-geoip
+extraVolumeMounts: []
+#  - name: geoip
+#    mountPath: /app/geoip
+#    readOnly: true
+
 # Application configuration (config.yaml structure)
 config:
   server:
@@ -396,7 +407,7 @@ config:
     vpndetection_api_key: ""
     # Offline geolocation switch. Off (default): lookups go to ip-api.com.
     # On: lookups read only from the local MMDB files below, and ip-api.com is
-    # never called. Mount the files into the pod yourself.
+    # never called. Mount the files with extraVolumes / extraVolumeMounts.
     offline_mmdb_enabled: false
     # Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout.
     offline_mmdb_path: ""

@@ -295,6 +295,8 @@ The Krawl service already includes `externalTrafficPolicy: Local` by default to 
 | `cloudflare.existingSecret.accountIdKey` / `.authTokenKey` | Keys in that Secret | `cloudflare-account-id` / `cloudflare-auth-token` |
 | `extraEnv` | Extra env vars for the Krawl container (list of `name`/`value` or `valueFrom` entries) | `[]` |
 | `extraEnvFrom` | Extra `envFrom` sources (`secretRef` / `configMapRef`) — escape hatch for External Secrets Operator / Vault | `[]` |
+| `extraVolumes` | Extra pod volumes, e.g. a PVC or ConfigMap holding the MMDB files for offline geolocation | `[]` |
+| `extraVolumeMounts` | Extra mounts for the Krawl container, paired with `extraVolumes` | `[]` |
 
 ### API Configuration
 
@@ -518,7 +520,7 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 |-----------|-------------|---------|
 | `config.enrichment.vpndetection_enabled` | Also look each newly seen IPv4 attacker up on VPNDetection and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
 | `config.enrichment.vpndetection_api_key` | Optional VPNDetection key; stored in a chart-managed Secret and injected as `KRAWL_VPNDETECTION_API_KEY` | `""` |
-| `config.enrichment.offline_mmdb_enabled` | Read geolocation from local MMDB files instead of ip-api.com | `false` |
+| `config.enrichment.offline_mmdb_enabled` | Read geolocation from local MMDB files instead of ip-api.com; mount the files with `extraVolumes` / `extraVolumeMounts` | `false` |
 | `config.enrichment.offline_mmdb_path` | Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout | `""` |
 | `config.enrichment.offline_asn_mmdb_path` | Optional path to a local MMDB file in the GeoLite2-ASN layout | `""` |
 
