@@ -1,4 +1,3 @@
-
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -56,9 +55,7 @@ def test_export_ips_passes_max_last_seen_age(monkeypatch):
     response = client.get("/export?categories=attacker&max_last_seen_age=30d")
 
     assert response.status_code == 200
-    assert ip_stats.export_calls == [
-        (["attacker"], timedelta(days=30))
-    ]
+    assert ip_stats.export_calls == [(["attacker"], timedelta(days=30))]
 
 
 def test_public_banlist_passes_max_last_seen_age():
@@ -67,17 +64,22 @@ def test_public_banlist_passes_max_last_seen_age():
     response = client.get("/banlist?categories=attacker&max_last_seen_age=30d")
 
     assert response.status_code == 200
-    assert ip_stats.export_calls == [
-        (["attacker"], timedelta(days=30))
-    ]
+    assert ip_stats.export_calls == [(["attacker"], timedelta(days=30))]
 
 
 def test_export_ips_rejects_invalid_max_last_seen_age(monkeypatch):
     client, ip_stats = _client(export_ips, monkeypatch)
 
-    response = client.get(
-        "/export?categories=attacker&max_last_seen_age=invalid"
-    )
+    response = client.get("/export?categories=attacker&max_last_seen_age=invalid")
+
+    assert response.status_code == 400
+    assert ip_stats.export_calls == []
+
+
+def test_export_ips_rejects_overflowing_max_last_seen_age(monkeypatch):
+    client, ip_stats = _client(export_ips, monkeypatch)
+
+    response = client.get("/export?categories=attacker&max_last_seen_age=99999999y")
 
     assert response.status_code == 400
     assert ip_stats.export_calls == []
@@ -86,9 +88,7 @@ def test_export_ips_rejects_invalid_max_last_seen_age(monkeypatch):
 def test_public_banlist_rejects_invalid_max_last_seen_age():
     client, ip_stats = _client(public_banlist_handler)
 
-    response = client.get(
-        "/banlist?categories=attacker&max_last_seen_age=invalid"
-    )
+    response = client.get("/banlist?categories=attacker&max_last_seen_age=invalid")
 
     assert response.status_code == 400
     assert ip_stats.export_calls == []
@@ -97,14 +97,10 @@ def test_public_banlist_rejects_invalid_max_last_seen_age():
 def test_timed_out_ips_are_not_filtered_by_max_last_seen_age(monkeypatch):
     client, ip_stats = _client(export_ips, monkeypatch)
 
-    response = client.get(
-        "/export?categories=attacker,timed_out&max_last_seen_age=30d"
-    )
+    response = client.get("/export?categories=attacker,timed_out&max_last_seen_age=30d")
 
     assert response.status_code == 200
-    assert ip_stats.export_calls == [
-        (["attacker"], timedelta(days=30))
-    ]
+    assert ip_stats.export_calls == [(["attacker"], timedelta(days=30))]
     assert ip_stats.timedout_calls == [3600]
     assert "8.8.8.8" in response.text
     assert "1.1.1.1" in response.text

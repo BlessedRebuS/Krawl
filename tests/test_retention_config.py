@@ -6,7 +6,13 @@ from datetime import timedelta
 
 import pytest
 
-from config import Config, format_duration, override_config_from_env, parse_duration, parse_duration_strict
+from config import (
+    Config,
+    format_duration,
+    override_config_from_env,
+    parse_duration,
+    parse_duration_strict,
+)
 
 
 def _load(yaml_text: str) -> Config:
@@ -145,3 +151,10 @@ def test_parse_duration_strict_request_parameter():
     assert parse_duration_strict(None) is None
     with pytest.raises(ValueError):
         parse_duration_strict("not-a-duration")
+
+
+def test_parse_duration_strict_rejects_overflowing_durations():
+    # Past datetime's range the export cutoff overflows; that is bad input, not a 500.
+    for value in ("99999999y", "2739y"):
+        with pytest.raises(ValueError):
+            parse_duration_strict(value)

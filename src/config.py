@@ -5,7 +5,7 @@ import re
 import sys
 from dataclasses import dataclass
 from dataclasses import field as dc_field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import requests
@@ -150,7 +150,14 @@ def parse_duration_strict(value: str | None) -> timedelta | None:
     normalized = str(value).strip().lower()
     if not _DURATION_RE.fullmatch(normalized):
         raise ValueError(f"Invalid duration: {value!r}")
-    return parse_duration(normalized, None)
+    try:
+        age = parse_duration(normalized, None)
+        # The export subtracts the age from now; a cutoff before year 1 overflows.
+        if age is not None:
+            _ = datetime.now() - age
+    except OverflowError:
+        raise ValueError(f"Duration too large: {value!r}") from None
+    return age
 
 
 def format_duration(td: timedelta) -> str:
