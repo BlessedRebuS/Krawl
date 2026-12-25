@@ -7,7 +7,7 @@ every POST/PUT, and the trap maze for every other GET.
 
 import asyncio
 import random
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import HTMLResponse
@@ -169,7 +169,7 @@ async def credential_capture_post(request: Request, path: str):
 
         username, password = tracker.parse_credentials(post_data)
         if username or password:
-            timestamp = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+            timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             credential_line = f"{timestamp}|{client_ip}|{username or 'N/A'}|{password or 'N/A'}|{full_path}"
             credential_logger.info(credential_line)
 
