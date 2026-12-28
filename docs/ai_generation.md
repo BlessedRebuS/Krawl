@@ -1,17 +1,17 @@
 # AI-Generated Deception Pages
 Krawl AI Deception generation is used to trick attackers into generating useful deception pages. In this way **attackers help generate your fake vulnerable attack surface**.
 
-Krawl can automatically generate realistic deception pages using AI models from OpenRouter, OpenAI APIs or self-hosted LLMs. This feature creates unique, plausible honeypot pages on-the-fly to attract and deceive attackers.
+Krawl can automatically generate realistic deception pages using AI models from OpenRouter, TrustedRouter, OpenAI APIs or self-hosted LLMs. This feature creates unique, plausible honeypot pages on-the-fly to attract and deceive attackers.
 
 ## Configuration
 
-### Enable AI Generation with external services (OpenRouter / OpenAI)
+### Enable AI Generation with external services (OpenRouter / TrustedRouter / OpenAI)
 
 Set in `config.yaml`:
 ```yaml
 ai:
   enabled: true
-  provider: "openrouter"  # or "openai"
+  provider: "openrouter"  # or "trustedrouter" or "openai"
   # openai_base_url: "your-custom-base-url" #optional for custom API endpoints
   api_key: "your-api-key-here"
   model: "nvidia/nemotron-3-super-120b-a12b:free"
@@ -53,6 +53,21 @@ To use AI Generation without charges, use **Free Models** like `nvidia/nemotron-
 - Rate limited (per day)
 
 **Register**: https://openrouter.ai
+
+### TrustedRouter
+Paid models from many vendors through one API key. Set the provider and any model ID from the [model list](https://trustedrouter.com/models?utm_source=krawl):
+
+```yaml
+ai:
+  enabled: true
+  provider: "trustedrouter"
+  api_key: "your-trustedrouter-api-key"
+  model: "deepseek/deepseek-v4-flash"  # used when no model is set
+```
+
+The key and model can also come from the `TRUSTEDROUTER_API_KEY` and `TRUSTEDROUTER_MODEL` environment variables.
+
+**Register**: https://trustedrouter.com/console/api-keys?utm_source=krawl
 
 ### OpenAI
 Commercial API with various models. A small model like `gpt-5.1-mini` is more than enough for this use case.

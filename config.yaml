@@ -240,19 +240,19 @@ tarpit:
 # Custom honeypot page. Optional {counter} and {content} placeholders.
 # custom_template_path: "/path/to/custom_page.html"
 
-# AI-generated deception pages via OpenRouter or OpenAI. For a self-hosted LLM,
+# AI-generated deception pages via OpenRouter, TrustedRouter or OpenAI. For a self-hosted LLM,
 # set provider to "openai" and point openai_base_url at its endpoint.
 ai:
   enabled: false
-  provider: "openrouter"  # "openrouter" or "openai"
+  provider: "openrouter"  # "openrouter", "trustedrouter" or "openai"
   # openai_base_url: "https://api.openai.com/v1" # this is only needed if provider is set to "openai" and you want to use a custom endpoint to reach different models
   # openai_base_url: "http://krawl-llm:8080/v1"
-  api_key: "" # set your OpenAI or OpenRouter API key here
+  api_key: "" # set your OpenAI, OpenRouter or TrustedRouter API key here
   model: "" # for example nvidia/nemotron-3-super-120b-a12b:free or gpt-5.1-mini
   timeout: 300  # Request timeout in seconds for API calls
   max_daily_requests: 100  # Limit the number of AI-generated responses per day
   reasoning: 
-    enabled: false # Enable advanced reasoning for AI-generated responses (works only for OpenRouter's models with reasoning)
+    enabled: false # Enable advanced reasoning for AI-generated responses (works only for OpenRouter's and TrustedRouter's models with reasoning)
     effort: "medium"  # "none", "minimal", "low", "medium", "high", "xhigh" (doc: https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
   # Only {path} and {query_part} are substituted — any other brace raises a
   # KeyError and kills generation, so avoid literal braces in this prompt.
