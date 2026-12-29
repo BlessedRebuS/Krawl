@@ -4,6 +4,7 @@ An IPv6 zone ("2a00::%<anything>") passed ip_address(), so a client could store
 quotes in its address and have an inline handler run them on click.
 """
 
+import asyncio
 import json
 import re
 import shutil
@@ -11,6 +12,7 @@ import subprocess
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from jinja2 import nodes
@@ -136,3 +138,48 @@ def test_generated_page_buttons_do_not_run_the_path(template):
             env.from_string(f'<a onclick="{expr}">').render({name: {"path": path}})
         )
         assert "'" not in parser.found[0] and json.loads(parser.found[0]) == path
+
+
+def test_links_to_captured_pages_hide_the_dashboard_path():
+    """The referrer holds the secret path, so stored pages must not get it."""
+    links = [
+        (path.name, tag)
+        for path in JINJA.rglob("*.html")
+        for tag in re.findall(r"<a [^>]*\.path\b[^>]*>", path.read_text())
+    ]
+    assert len(links) >= 5
+    for name, tag in links:
+        if 'target="_blank"' in tag:
+            assert "safe_url" in tag and 'rel="noopener noreferrer"' in tag, name
+
+
+@pytest.mark.parametrize("content_type", ["text/html", "application/xml"])
+def test_generated_pages_cannot_run_scripts(monkeypatch, content_type):
+    from starlette.requests import Request
+
+    from generative_ai import GeneratedReply
+    from routes import honeypot
+
+    async def generate(*_):
+        return GeneratedReply("<script>x</script>", content_type, 200, True)
+
+    monkeypatch.setattr(honeypot, "_page_response", lambda _: None)
+    monkeypatch.setattr(honeypot, "_should_return_error", lambda _: False)
+    monkeypatch.setattr(honeypot, "should_use_ai_for_path", lambda _: True)
+    monkeypatch.setattr(honeypot, "generate_html_for_path", generate)
+    tracker = SimpleNamespace(
+        is_suspicious_user_agent=lambda _: False, record_access=lambda **_: 1
+    )
+    state = SimpleNamespace(config=None, tracker=tracker)
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/p",
+        "query_string": b"",
+        "headers": [],
+        "client": ("198.51.100.20", 1),
+        "app": SimpleNamespace(state=state),
+    }
+    response = asyncio.run(honeypot.trap_page(Request(scope), "p"))
+    assert response.media_type == content_type
+    assert response.headers["content-security-policy"] == "script-src 'none'"

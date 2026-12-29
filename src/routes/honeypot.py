@@ -26,6 +26,7 @@ from generative_ai import (
     should_use_ai_for_path,
 )
 from logger import get_access_logger, get_app_logger, get_credential_logger
+from page_scripts import script_policy
 from sanitizer import escape_log_field
 from templates import main_page
 
@@ -252,17 +253,12 @@ async def trap_page(request: Request, path: str):
     # Try AI generation for paths not in robots.txt
     if should_use_ai_for_path(full_path):
         try:
-            (
-                html_content,
-                content_type,
-                status_code,
-                was_cached,
-            ) = await asyncio.shield(
+            reply = await asyncio.shield(
                 generate_html_for_path(full_path, request.url.query or "")
             )
             model = get_model()
             provider = get_provider()
-            cache_flag = "[CACHED]" if was_cached else ""
+            cache_flag = "[CACHED]" if reply.was_cached else ""
             if cache_flag:
                 access_logger.info(
                     f"[AI GENERATED] {cache_flag} {client_ip} - {full_path} - {provider}/{model}"
@@ -273,10 +269,12 @@ async def trap_page(request: Request, path: str):
                 )
             # Honour the generated content type: HTMLResponse would stamp
             # text/html on a sourcemap or a .env dump and give the game away.
+            # The policy goes on every type: browsers run scripts in XML too.
             return Response(
-                content=html_content,
-                status_code=status_code,
-                media_type=content_type,
+                content=reply.content,
+                status_code=reply.status_code,
+                media_type=reply.content_type,
+                headers=script_policy(reply.allow_scripts),
             )
         except Exception as err:
             app_logger.warning(

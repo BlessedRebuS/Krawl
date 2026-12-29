@@ -1564,6 +1564,7 @@ async def upload_generated_page(request: Request, body: UploadPageRequest):
         )
         if existing:
             existing.html_content_b64 = html_b64
+            existing.allow_scripts = True  # the operator's own page
             existing.last_accessed = datetime.now()
             get_app_logger().info(f"[DECEPTION] Updated uploaded page: {path}")
         else:
@@ -1573,6 +1574,7 @@ async def upload_generated_page(request: Request, body: UploadPageRequest):
                 created_at=datetime.now(),
                 last_accessed=datetime.now(),
                 access_count=0,
+                allow_scripts=True,
             )
             session.add(page)
             get_app_logger().info(f"[DECEPTION] Uploaded new custom page: {path}")
@@ -1684,6 +1686,7 @@ async def upload_generated_pages_bulk(request: Request, body: UploadBulkPagesReq
                 )
                 if existing:
                     existing.html_content_b64 = html_b64
+                    existing.allow_scripts = True
                     existing.last_accessed = datetime.now()
                 else:
                     page = GeneratedPage(
@@ -1692,6 +1695,7 @@ async def upload_generated_pages_bulk(request: Request, body: UploadBulkPagesReq
                         created_at=datetime.now(),
                         last_accessed=datetime.now(),
                         access_count=0,
+                        allow_scripts=True,
                     )
                     session.add(page)
 

@@ -50,7 +50,7 @@
             <tr class="row-line">
                 <td class="rank">{{ loop.index + (pagination.page - 1) * pagination.page_size }}</td>
                 <td class="cell-pad">
-                    <a href="{{ item.path }}" target="_blank" 
+                    <a {% if item.path | safe_url %}href="{{ item.path | safe_url }}"{% endif %} target="_blank" rel="noopener noreferrer"
                        class="link-out"
                        onmouseover="this.style.color='var(--accent-hi)';"
                        onmouseout="this.style.color='var(--accent)';">

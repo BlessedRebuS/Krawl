@@ -209,6 +209,12 @@ Variables available:
 - `{path}` — Request path (e.g., "/admin/login")
 - `{query_part}` — Query string if present (e.g., "?id=1")
 
+## Scripts in Generated Pages
+
+An attacker can steer the model through the request path and query, so scripts
+the AI writes never run in a browser: the page is sent with a
+`Content-Security-Policy` that blocks them.
+
 ## Dashboard Integration
 
 Access generated pages tab in the Krawl dashboard:

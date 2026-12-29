@@ -36,7 +36,7 @@
                 <tr>
                     <td class="rank">{{ loop.index + (pagination.page - 1) * pagination.page_size }}</td>
                     <td>
-                        <a href="{{ page.path | e }}" target="_blank" class="link-out">
+                        <a {% if page.path | safe_url %}href="{{ page.path | safe_url }}"{% endif %} target="_blank" rel="noopener noreferrer" class="link-out">
                             <div class="path-cell-container">
                                 <span class="path-truncated">{{ page.path | e }}</span>
                                 {% if page.path | length > 30 %}

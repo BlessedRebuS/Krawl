@@ -38,6 +38,17 @@ Import from ZIP file:
 3. System auto-extracts files
 4. Click **Upload**
 
+## Scripts in Deception Pages
+
+Scripts in pages you upload, and in the bundled ones, run in a sandbox: they
+cannot reach the dashboard, and have no cookies or `localStorage`. Scripts in
+AI-generated pages are blocked.
+
+- Pages stored before 3.0.5 keep their scripts blocked. Upload them again to
+  allow them.
+- An AI page that you download and upload again counts as your own page, so
+  check it for scripts first.
+
 ## Contributing Deception Templates via PR
 
 Open a pull request with the label **`deception`** to submit new deception pages. This can include:
