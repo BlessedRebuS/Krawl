@@ -105,7 +105,7 @@ Storage location, how long data is kept, and the dump job.
 </details>
 
 <details markdown>
-<summary><b>Traps: tarpit, deception pages and canary</b> (6 variables)</summary>
+<summary><b>Traps: tarpit, deception pages and canary</b> (7 variables)</summary>
 
 Opt-in traps and the pages served to attackers.
 
@@ -114,6 +114,7 @@ Opt-in traps and the pages served to attackers.
 | `KRAWL_TARPIT_ENABLED` | Trap AI agents with slow responses and random text | `false` |
 | `KRAWL_TARPIT_DELAY_SECONDS` | Extra delay in seconds added per response when tarpit is active | `5` |
 | `KRAWL_DECEPTION_IMPORT_PAGES` | Auto-import deception pages from `src/templates/deception/` at startup | `true` |
+| `KRAWL_DECEPTION_CUSTOM_JS` | Your own JavaScript, without `<script>` tags, added to every deception and trap page (never to the dashboard) | `""` |
 | `KRAWL_CUSTOM_TEMPLATE_PATH` | Path inside the container to a custom HTML template. Template must include `{counter}` and `{content}` placeholders. | `/templates/custom_page.html` |
 | `KRAWL_CANARY_TOKEN_URL` | External canary token URL | None |
 | `KRAWL_CANARY_TOKEN_TRIES` | Requests before showing canary token | `10` |

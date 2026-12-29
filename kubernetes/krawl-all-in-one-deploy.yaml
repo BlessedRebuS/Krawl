@@ -217,6 +217,11 @@ data:
     canary:
       token_url: null
       token_tries: 10
+    deception:
+      import_pages: true
+      # Your own JavaScript, without <script> tags, added to every deception and
+      # trap page. Never runs in the dashboard.
+      custom_js: ""
     dashboard:
       secret_path: null
       cache_warmup: true

@@ -536,6 +536,7 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `config.deception.import_pages` | Auto-import HTML deception pages from `src/templates/deception/` at startup | `true` |
+| `config.deception.custom_js` | Your own JavaScript, without `<script>` tags, added to every deception and trap page (never to the dashboard) | `""` |
 | `customTemplate.enabled` | Mount a custom honeypot page template at `/etc/krawl/templates/custom_page.html` | `false` |
 | `customTemplate.content` | Inline HTML for that template | Example page |
 

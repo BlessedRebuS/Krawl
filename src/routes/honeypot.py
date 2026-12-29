@@ -26,7 +26,7 @@ from generative_ai import (
     should_use_ai_for_path,
 )
 from logger import get_access_logger, get_app_logger, get_credential_logger
-from page_scripts import script_policy
+from page_scripts import with_scripts
 from sanitizer import escape_log_field
 from templates import main_page
 
@@ -269,12 +269,15 @@ async def trap_page(request: Request, path: str):
                 )
             # Honour the generated content type: HTMLResponse would stamp
             # text/html on a sourcemap or a .env dump and give the game away.
-            # The policy goes on every type: browsers run scripts in XML too.
+            # with_scripts decides which scripts may run, XML included.
+            content, headers = with_scripts(
+                reply.content, reply.content_type, reply.allow_scripts, reply.custom_js
+            )
             return Response(
-                content=reply.content,
+                content=content,
                 status_code=reply.status_code,
                 media_type=reply.content_type,
-                headers=script_policy(reply.allow_scripts),
+                headers=headers,
             )
         except Exception as err:
             app_logger.warning(
@@ -304,7 +307,12 @@ async def trap_page(request: Request, path: str):
     if request.app.state.counter < 0:
         request.app.state.counter = config.canary_token_tries
 
-    return HTMLResponse(content=page_html, status_code=200)
+    # The trap page holds nothing from the visitor, so it needs no header
+    # unless the operator's default snippet has to be added.
+    headers = None
+    if config.deception_custom_js.strip():
+        page_html, headers = with_scripts(page_html, "text/html", allow_scripts=True)
+    return HTMLResponse(content=page_html, status_code=200, headers=headers)
 
 
 _TARPIT_WORDS = [

@@ -382,7 +382,8 @@ each with a button to subject it to timeouts again. See [Tarpit](tarpit.md).
 **Generated Deception Templates** lists every page Krawl generated or you
 uploaded, with when it was created, last accessed, and how often. Select rows
 or pick a date to **Delete** or **Download** them, **Delete All**, or
-**Upload** your own. See [Deception pages](deception_pages.md) and
+**Upload** your own. The `<>` button sets a page's
+[custom JavaScript](deception_pages.md#custom-javascript). See [Deception pages](deception_pages.md) and
 [AI generation](ai_generation.md).
 
 ![Deception](img/deception_dashboard.png)

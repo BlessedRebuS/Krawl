@@ -417,6 +417,7 @@ document.addEventListener('alpine:init', () => {
         // Auth state (UI only — actual security enforced server-side via cookie)
         authenticated: false,
         authModal: { show: false, password: '', error: '', loading: false },
+        scriptModal: { show: false, path: '', customJs: '', allowScripts: false, error: '', loading: false },
         uploadModal: { show: false, path: '', fileName: '', fileContent: '', error: '', success: '', loading: false, dragging: false },
 
         // Expand overlay state
@@ -1728,6 +1729,42 @@ window.openUploadModal = function() {
     const app = _getAlpineData();
     if (!app) return;
     Object.assign(app.uploadModal, { show: true, path: '', fileName: '', fileContent: '', error: '', success: '', loading: false, dragging: false });
+};
+
+window.openPageScripts = async function(path) {
+    const app = _getAlpineData();
+    if (!app) return;
+    try {
+        const resp = await fetch(`${window.__DASHBOARD_PATH__}/api/generated-page-scripts?path=${encodeURIComponent(path)}`);
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        Object.assign(app.scriptModal, { show: true, path, customJs: data.custom_js, allowScripts: data.allow_scripts, error: '', loading: false });
+    } catch (error) {
+        krawlModal.error(escapeHtml(error.message || 'Could not load the page settings'));
+    }
+};
+
+window.submitPageScripts = async function() {
+    const app = _getAlpineData();
+    if (!app) return;
+    const modal = app.scriptModal;
+    modal.error = '';
+    modal.loading = true;
+    try {
+        const resp = await fetch(`${window.__DASHBOARD_PATH__}/api/generated-page-scripts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: modal.path, custom_js: modal.customJs, allow_scripts: modal.allowScripts }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        modal.show = false;
+        krawlModal.toast('Page JavaScript saved');
+        window.reloadGeneratedPagesTable();
+    } catch (error) {
+        modal.error = error.message || 'Could not save';
+    }
+    modal.loading = false;
 };
 
 window.handleUploadFile = function(event) {

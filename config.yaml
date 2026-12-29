@@ -302,3 +302,7 @@ deception:
   # Imports src/templates/deception at startup; "/" in a filename becomes a path
   # separator (test_blabla.html -> /test/blabla). Zips upload via the dashboard.
   import_pages: true
+  # Your own JavaScript, without <script> tags, added to every deception and trap
+  # page. A page's own snippet (Deception tab) replaces it. Never runs in the
+  # dashboard. Also KRAWL_DECEPTION_CUSTOM_JS.
+  custom_js: ""

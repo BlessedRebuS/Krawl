@@ -38,14 +38,51 @@ Import from ZIP file:
 3. System auto-extracts files
 4. Click **Upload**
 
-## Scripts in Deception Pages
+## Custom JavaScript
 
-Scripts in pages you upload, and in the bundled ones, run in a sandbox: they
-cannot reach the dashboard, and have no cookies or `localStorage`. Scripts in
-AI-generated pages are blocked.
+Krawl can run your own JavaScript on the pages it serves, for example to
+fingerprint visitors. Scripts from visitors never run, and your snippets are
+never added to the dashboard.
 
-- Pages stored before 3.0.5 keep their scripts blocked. Upload them again to
-  allow them.
+| Page | Its own scripts | Your snippet |
+|------|-----------------|--------------|
+| AI-generated | Blocked | Runs |
+| Uploaded or bundled | Run | Runs |
+| Trap page (random links) | Run | Runs (default snippet only) |
+
+**One page**: in the **Deception** tab, click the `<>` button of the page and
+enter the code, without `<script>` tags.
+
+**Every page**: set a default. A page with its own snippet uses that instead.
+
+```yaml
+deception:
+  custom_js: |
+    addEventListener('DOMContentLoaded', () => {
+      navigator.sendBeacon('/collect', JSON.stringify({
+        screen: screen.width + 'x' + screen.height,
+        cores: navigator.hardwareConcurrency,
+      }));
+    });
+```
+
+What the snippet sends to Krawl is logged as `[POST DATA]` in `access.log` (first 200
+characters).
+
+The environment variable is `KRAWL_DECEPTION_CUSTOM_JS`, and the Helm value is
+`config.deception.custom_js`.
+
+Things to know:
+
+- The snippet runs before the rest of the page loads. Wait for
+  `DOMContentLoaded` to use page elements.
+- To load an external script, create a `<script>` element from the snippet.
+- Pages that run scripts are sandboxed, so they cannot reach the dashboard. They
+  also have no cookies or `localStorage`, and cannot read `fetch` replies from
+  Krawl. Forms and `sendBeacon` work.
+- Only HTML pages get a snippet, not `.json`, `.env` and similar.
+- Pages stored before 3.0.5 keep their own scripts blocked. Upload them
+  again, or tick **Also run the scripts inside the page itself**.
 - An AI page that you download and upload again counts as your own page, so
   check it for scripts first.
 
