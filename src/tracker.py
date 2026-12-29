@@ -225,12 +225,16 @@ class AccessTracker:
         # already fully parsed.
         if file_payloads and self.db:
             _seen_ts = datetime.now()
+            reps = None  # loaded once per request, whatever the number of files
             for fp in file_payloads:
                 if fp.get("tlsh_hash") and not fp.get("cluster_id"):
+                    if reps is None:
+                        reps = self.db.payloads.cluster_reps()
                     fp["cluster_id"] = self.db.payloads.assign_cluster(
                         fp["tlsh_hash"],
                         _seen_ts,
                         threshold=config.tlsh_cluster_threshold,
+                        reps=reps,
                     )
 
         is_suspicious = (

@@ -22,6 +22,7 @@ from sqlalchemy import or_, select, update
 
 from config import get_config
 from database import get_database
+from database.payloads import MAX_CLUSTERS
 from logger import get_app_logger
 from models import AccessLog, AttackDetection, CapturedPayload, PayloadHashWatermark
 from tlsh_utils import tlsh_available, tlsh_hash
@@ -185,6 +186,12 @@ def _hash_files(db, threshold: int, reps) -> int:
     """
     from tlsh_utils import extract_file_payloads
 
+    # At the ceiling a hashed file may stay without a cluster. Leave those out, or
+    # the oldest ones would fill every batch and later files never be hashed.
+    missing = [CapturedPayload.tlsh_hash.is_(None)]
+    if len(reps) < MAX_CLUSTERS:
+        missing.append(CapturedPayload.cluster_id.is_(None))
+
     session = db.session
     try:
         files = session.execute(
@@ -196,10 +203,7 @@ def _hash_files(db, threshold: int, reps) -> int:
             )
             .join(AccessLog, AccessLog.id == CapturedPayload.access_log_id)
             .where(
-                or_(
-                    CapturedPayload.tlsh_hash.is_(None),
-                    CapturedPayload.cluster_id.is_(None),
-                ),
+                or_(*missing),
                 AccessLog.raw_request.isnot(None),
             )
             .order_by(CapturedPayload.id.asc())
