@@ -68,6 +68,9 @@ helm install krawl ./helm -n krawl-system --create-namespace \
   --set replicaCount=2
 ```
 
+Instead of choosing a PostgreSQL password you can let the chart make one with
+`--set postgres.generatePassword=true`.
+
 This deploys PostgreSQL and Redis StatefulSets with Services in the same namespace. Persistence is enabled by default.
 
 > [!CAUTION]
@@ -326,7 +329,8 @@ The Krawl service already includes `externalTrafficPolicy: Local` by default to 
 | `postgres.host` | PostgreSQL hostname (also used as Service name when bundled) | `postgres` |
 | `postgres.port` | PostgreSQL port | `5432` |
 | `postgres.user` | PostgreSQL username | `krawl` |
-| `postgres.password` | PostgreSQL password | `krawl` |
+| `postgres.password` | PostgreSQL password, read by the database only when its volume is created ([changing it](#postgresql-password)) | `krawl` |
+| `postgres.generatePassword` | Make a random password on a new install, and keep the one already in the cluster otherwise | `false` |
 | `postgres.database` | PostgreSQL database name | `krawl` |
 | `postgres.existingSecret.name` | Externally-managed Secret for the PostgreSQL credentials (skips the chart-managed Secret; used by the Krawl Deployment, bundled StatefulSet and migration Job) | `""` |
 | `postgres.existingSecret.passwordKey` | Key holding the password | `postgres-password` |
@@ -651,6 +655,21 @@ helm upgrade krawl ./helm \
 ```bash
 helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.5 -f values.yaml
 ```
+
+### PostgreSQL password
+
+PostgreSQL reads its password only when the volume is created, so an upgrade never needs a new one
+and changing just the value locks Krawl out. To change it on a running install:
+
+```bash
+kubectl exec -it -n krawl-system statefulset/krawl-postgres -- psql -U krawl -d krawl -c '\password krawl'
+helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.5 -f values.yaml \
+  --set postgres.password=the-same-new-password
+```
+
+`postgres.generatePassword=true` keeps the password already stored in the `krawl-postgres` Secret,
+so it is safe to turn on for an existing install, but it does not replace a default password there.
+Leave it off with Argo CD and other tools that render the chart without reading the cluster.
 
 ## Uninstalling
 
