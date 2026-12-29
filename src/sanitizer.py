@@ -19,6 +19,32 @@ MAX_ASN_ORG_LENGTH = 256
 MAX_REPUTATION_SOURCE_LENGTH = 64
 
 
+# Everything that can end a line or drive a terminal, in any log reader:
+# C0/C1 controls, the Unicode line separators, and lone surrogates (they make
+# the log file write fail).
+_LOG_UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]")
+_LOG_FIELD_UNSAFE = re.compile(rf"[\\|]|{_LOG_UNSAFE.pattern}")
+
+
+def _escape_char(match: re.Match) -> str:
+    code = ord(match[0])
+    return f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}"
+
+
+def escape_log_message(value: str) -> str:
+    """Keep a log message on one line, so a client cannot forge an entry."""
+    return _LOG_UNSAFE.sub(_escape_char, value)
+
+
+def escape_log_field(value: str) -> str:
+    """Escape one field of a `|`-separated log record.
+
+    `|` becomes \\x7c and a backslash \\x5c, so splitting on `|` always gives
+    the right fields and the original value can be recovered.
+    """
+    return _LOG_FIELD_UNSAFE.sub(_escape_char, value)
+
+
 def sanitize_for_storage(value: str | None, max_length: int) -> str:
     """
     Sanitize and truncate string for safe database storage.

@@ -26,6 +26,7 @@ from generative_ai import (
     should_use_ai_for_path,
 )
 from logger import get_access_logger, get_app_logger, get_credential_logger
+from sanitizer import escape_log_field
 from templates import main_page
 
 
@@ -170,7 +171,8 @@ async def credential_capture_post(request: Request, path: str):
         username, password = tracker.parse_credentials(post_data)
         if username or password:
             timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            credential_line = f"{timestamp}|{client_ip}|{username or 'N/A'}|{password or 'N/A'}|{full_path}"
+            fields = (client_ip, username or "N/A", password or "N/A", full_path)
+            credential_line = "|".join([timestamp, *map(escape_log_field, fields)])
             credential_logger.info(credential_line)
 
             await asyncio.to_thread(
