@@ -78,7 +78,7 @@ def test_wrapping_is_limited_to_html():
 def test_route_sends_the_content_type():
     """honeypot.py must not go back to HTMLResponse, which hardcodes the type."""
     source = (SRC / "routes" / "honeypot.py").read_text(encoding="utf-8")
-    marker = "media_type=content_type,"
+    marker = "media_type=reply.content_type,"
     assert marker in source, "the AI route is not passing the generated content type"
     print("OK: the route sends the generated content type")
 

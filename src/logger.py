@@ -9,6 +9,19 @@ import logging
 import os
 from logging.handlers import RotatingFileHandler
 
+from sanitizer import escape_log_message
+
+
+class SingleLineFormatter(logging.Formatter):
+    """Escape line breaks in the message: paths, user agents and bodies are the
+    client's, and a raw newline would let it write log entries of its own.
+    Tracebacks are appended later by the base class and keep their lines.
+    """
+
+    def formatMessage(self, record: logging.LogRecord) -> str:  # noqa: N802
+        record.message = escape_log_message(record.message)
+        return super().formatMessage(record)
+
 
 class LoggerManager:
     """Singleton logger manager for the application."""
@@ -36,7 +49,7 @@ class LoggerManager:
         os.makedirs(log_dir, exist_ok=True)
 
         # Common format for all loggers
-        log_format = logging.Formatter(
+        log_format = SingleLineFormatter(
             "[%(asctime)s] %(levelname)s - %(message)s",
             datefmt="%Y-%m-%d %H:%M:%S",
         )
@@ -87,6 +100,7 @@ class LoggerManager:
         self._credential_logger.handlers.clear()
 
         # Credential logger uses a simple format: timestamp|ip|username|password|path
+        # (fields escaped by the caller with sanitizer.escape_log_field)
         credential_format = logging.Formatter("%(message)s")
 
         credential_file_handler = RotatingFileHandler(

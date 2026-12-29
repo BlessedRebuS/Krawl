@@ -45,6 +45,7 @@ from database.text_filters import (
 )
 from dependencies import get_client_ip, get_db, rule_label
 from detection import get_detection
+from ip_utils import is_plain_ip
 from logger import get_app_logger
 from period import period_query, resolve_period
 
@@ -243,6 +244,13 @@ async def ban_override(request: Request, body: BanOverrideRequest):
         )
 
     if body.action == "ban":
+        # force_ban creates the row, so only a real address may get that far.
+        # unban and reset stay open to clear bad rows stored earlier.
+        body.ip = body.ip.strip()
+        if not is_plain_ip(body.ip):
+            return JSONResponse(
+                content={"error": "Invalid IP address"}, status_code=400
+            )
         success = await asyncio.to_thread(db.ip_stats.force_ban, body.ip)
     else:
         success = await asyncio.to_thread(
@@ -1564,6 +1572,7 @@ async def upload_generated_page(request: Request, body: UploadPageRequest):
         )
         if existing:
             existing.html_content_b64 = html_b64
+            existing.allow_scripts = True  # the operator's own page
             existing.last_accessed = datetime.now()
             get_app_logger().info(f"[DECEPTION] Updated uploaded page: {path}")
         else:
@@ -1573,6 +1582,7 @@ async def upload_generated_page(request: Request, body: UploadPageRequest):
                 created_at=datetime.now(),
                 last_accessed=datetime.now(),
                 access_count=0,
+                allow_scripts=True,
             )
             session.add(page)
             get_app_logger().info(f"[DECEPTION] Uploaded new custom page: {path}")
@@ -1684,6 +1694,7 @@ async def upload_generated_pages_bulk(request: Request, body: UploadBulkPagesReq
                 )
                 if existing:
                     existing.html_content_b64 = html_b64
+                    existing.allow_scripts = True
                     existing.last_accessed = datetime.now()
                 else:
                     page = GeneratedPage(
@@ -1692,6 +1703,7 @@ async def upload_generated_pages_bulk(request: Request, body: UploadBulkPagesReq
                         created_at=datetime.now(),
                         last_accessed=datetime.now(),
                         access_count=0,
+                        allow_scripts=True,
                     )
                     session.add(page)
 

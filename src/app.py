@@ -248,13 +248,13 @@ async def lifespan(app: FastAPI):
         )
 
     banner = f"""
-
 ============================================================
 DASHBOARD AVAILABLE AT
 {config.dashboard_secret_path}{password_line}
-============================================================
-    """
-    app_logger.info(banner)
+============================================================"""
+    # One record per line: the formatter escapes newlines inside a message.
+    for line in banner.strip().splitlines():
+        app_logger.info(line)
     app_logger.info(f"Running in {config.mode} mode")
     app_logger.info(f"Starting deception server on port {config.port}...")
     if config.canary_token_url:

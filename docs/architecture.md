@@ -416,7 +416,12 @@ Three rotating log files (1MB max, 5 backups each):
 |--------|------|---------|
 | `krawl.app` | `logs/krawl.log` | Application events, errors |
 | `krawl.access` | `logs/access.log` | HTTP access, attack detections |
-| `krawl.credentials` | `logs/credentials.log` | Captured login attempts |
+| `krawl.credentials` | `logs/credentials.log` | Captured login attempts, one `timestamp\|ip\|username\|password\|path` per line |
+
+Client-supplied line breaks and control characters are written as `\xNN` or
+`\uNNNN`, so a request cannot add log lines of its own. In `credentials.log` a
+`|` inside a field is written as `\x7c` and a backslash as `\x5c`: splitting a
+line on `|` always gives five fields.
 
 ## Docker
 

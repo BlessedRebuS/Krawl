@@ -26,20 +26,20 @@
                 {%- else %}Not banned{% endif -%}
             </span>
             {% if on_banlist %}
-            <button type="button" class="ip-action" onclick="ipBanAction('{{ ip_address | e }}', 'unban')">
+            <button type="button" class="ip-action" onclick="ipBanAction({{ ip_address | tojson | forceescape }}, 'unban')">
                 {{ icon('shield') }}Remove from banlist
             </button>
             {% else %}
-            <button type="button" class="ip-action ip-action-danger" onclick="ipBanAction('{{ ip_address | e }}', 'ban')">
+            <button type="button" class="ip-action ip-action-danger" onclick="ipBanAction({{ ip_address | tojson | forceescape }}, 'ban')">
                 {{ icon('ban') }}Add to banlist
             </button>
             {% endif %}
             {% if is_tracked %}
-            <button type="button" class="ip-action" onclick="ipTrackAction('{{ ip_address | e }}', 'untrack')">
+            <button type="button" class="ip-action" onclick="ipTrackAction({{ ip_address | tojson | forceescape }}, 'untrack')">
                 {{ icon('eye-off') }}Stop tracking
             </button>
             {% else %}
-            <button type="button" class="ip-action" onclick="ipTrackAction('{{ ip_address | e }}', 'track')">
+            <button type="button" class="ip-action" onclick="ipTrackAction({{ ip_address | tojson | forceescape }}, 'track')">
                 {{ icon('eye') }}Track
             </button>
             {% endif %}

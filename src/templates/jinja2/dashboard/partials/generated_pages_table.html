@@ -57,7 +57,7 @@
             </td>
             <td class="rank">{{ loop.index + (pagination.page - 1) * pagination.page_size }}</td>
             <td class="cell-pad">
-                <a href="{{ item.path }}" target="_blank"
+                <a {% if item.path | safe_url %}href="{{ item.path | safe_url }}"{% endif %} target="_blank" rel="noopener noreferrer"
                    class="link-out"
                    onmouseover="this.style.color='var(--accent-hi)';"
                    onmouseout="this.style.color='var(--accent)';">
@@ -77,11 +77,11 @@
             <td class="cell-empty">{{ item.access_count }}</td>
             <td class="cell-pad">
                 <div class="table-action-btns">
-                    <button class="ban-icon-btn text-accent" onclick="downloadGeneratedPage('{{ item.path | e }}')" title="Download">
+                    <button class="ban-icon-btn text-accent" onclick="downloadGeneratedPage({{ item.path | tojson | forceescape }})" title="Download">
                         <svg class="icon-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14ZM7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06Z"/></svg>
                         <span class="ban-icon-tooltip">Download</span>
                     </button>
-                    <button class="ban-icon-btn text-danger" onclick="deleteGeneratedPage('{{ item.path | e }}')" title="Delete">
+                    <button class="ban-icon-btn text-danger" onclick="deleteGeneratedPage({{ item.path | tojson | forceescape }})" title="Delete">
                         <svg class="icon-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 1.75V0H5v1.75H1v1.5h1.5v10c0 .966.784 1.75 1.75 1.75h7.5A1.75 1.75 0 0 0 13.5 13.25v-10H15v-1.5Zm-7.5 0V1.5h9v.25ZM12 13.25a.25.25 0 0 1-.25.25h-7.5a.25.25 0 0 1-.25-.25v-10h8ZM6.5 5.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5a.75.75 0 0 1 .75-.75Zm3 0a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5a.75.75 0 0 1 .75-.75Z"/></svg>
                         <span class="ban-icon-tooltip">Delete</span>
                     </button>

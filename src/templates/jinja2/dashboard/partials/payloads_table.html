@@ -52,12 +52,12 @@
                 {% if item.cluster_hash %}
                 <a href="#"
                    class="data-link"
-                   @click.prevent="openExpandOverlay('{{ item.cluster_hash }}', 'campaign', '', '{{ item.cluster_id | e }}')"
+                   @click.prevent="openExpandOverlay({{ item.cluster_hash | tojson | forceescape }}, 'campaign', '', {{ item.cluster_id | tojson | forceescape }})"
                    title="Campaign events ({{ item.cluster_hash | e }})">{{ item.cluster_hash | e }}</a>
                 {% elif item.tlsh_hash %}
                 <a href="#"
                    class="data-link"
-                   @click.prevent="openExpandOverlay('{{ item.tlsh_hash[:12] }}', 'similar', '', '{{ item.tlsh_hash | e }}')"
+                   @click.prevent="openExpandOverlay({{ item.tlsh_hash[:12] | tojson | forceescape }}, 'similar', '', {{ item.tlsh_hash | tojson | forceescape }})"
                    title="{{ item.tlsh_hash | e }}">{{ item.tlsh_hash[:12] }}</a>
                 {% else %}
                 <span class="muted">&mdash;</span>
