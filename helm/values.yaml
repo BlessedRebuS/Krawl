@@ -223,6 +223,10 @@ config:
     delay: 100
     server_headers: ["Apache/2.4.41 (Ubuntu)", "nginx/1.18.0", "Microsoft-IIS/10.0", "cloudflare", "AmazonS3", "gunicorn/20.1.0"]  # Server header picked at random
     proxy_headers: [CF-Connecting-IP, X-Forwarded-For, X-Real-IP]  # Real client IP headers, in order
+    # Your ingress or proxy IPs/CIDRs (usually the pod CIDR). When set, proxy_headers count
+    # only on connections from them, so visitors cannot fake their IP. Empty accepts them
+    # from anyone. See docs/reverse-proxy.md
+    trusted_proxies: []
   credentials:  # A POST/PUT with any of these form fields is logged as a credential attempt
     username_fields: [username, user, login, email, log, userid, account]
     password_fields: [password, pass, passwd, pwd, passphrase]

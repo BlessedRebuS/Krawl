@@ -25,11 +25,13 @@ from pydantic import BaseModel, validator
 
 from attack_colours import colour_map
 from auth_store import (
+    add_failure,
     clear_attempts,
     create_session,
     destroy_session,
     get_attempts,
     is_valid_session,
+    recent_failures,
     save_attempts,
 )
 from config import get_config, parse_duration_strict
@@ -53,6 +55,11 @@ from period import period_query, resolve_period
 # so they are shared by every replica, a local dict in standalone.
 _AUTH_MAX_ATTEMPTS = 5
 _AUTH_BASE_LOCKOUT = 30  # seconds, doubles on each lockout
+# The lockout is per IP, so guesses from many IPs only meet this: past
+# _AUTH_FREE_FAILURES wrong passwords from anyone, every login waits. It delays
+# and never refuses, or an attacker could keep the admin out.
+_AUTH_FREE_FAILURES = 20
+_AUTH_MAX_DELAY = 3.0  # seconds
 
 router = APIRouter()
 
@@ -137,6 +144,12 @@ def require_auth(token: str | None = Depends(_cookie_scheme)) -> None:
 async def authenticate(request: Request, body: AuthRequest):
     ip = get_client_ip(request)
 
+    # Before every check: a quick answer would tell a right password apart, and
+    # requests waiting here together must still meet the lockout one by one.
+    delay = min(_AUTH_MAX_DELAY, 0.25 * (recent_failures() - _AUTH_FREE_FAILURES))
+    if delay > 0:
+        await asyncio.sleep(delay)
+
     # Check if IP is currently locked out
     record = get_attempts(ip)
     if record and record["locked_until"] > time.time():
@@ -176,6 +189,7 @@ async def authenticate(request: Request, body: AuthRequest):
 
     # Failed attempt — track and possibly lock out
     get_app_logger().warning(f"[AUTH] Failed login attempt from {ip}")
+    add_failure()
     if not record:
         record = {"attempts": 0, "locked_until": 0, "lockouts": 0}
     record["attempts"] += 1

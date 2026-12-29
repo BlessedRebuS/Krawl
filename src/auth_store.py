@@ -23,10 +23,13 @@ _ATTEMPT_PREFIX = "krawl:auth:attempts:"
 
 SESSION_TTL = 12 * 3600
 ATTEMPT_TTL = 3600
+_FAILURES_KEY = "krawl:auth:failures"
+FAILURE_WINDOW = 600  # seconds the all-clients failure count runs for
 
 _lock = threading.Lock()
 _sessions: dict[str, float] = {}  # token -> expires_at
 _attempts: dict[str, tuple[dict, float]] = {}  # ip -> (record, expires_at)
+_failures: tuple[int, float] = (0, 0.0)  # all clients: (count, expires_at)
 _next_prune = 0.0
 _PRUNE_INTERVAL = 60
 
@@ -129,6 +132,32 @@ def clear_attempts(ip: str) -> None:
         return
     with _lock:
         _attempts.pop(ip, None)
+
+
+def add_failure() -> None:
+    """Count one wrong password, whichever IP sent it."""
+    global _failures
+    r = _redis()
+    if r is not None:
+        if r.incr(_FAILURES_KEY) == 1:
+            r.expire(_FAILURES_KEY, FAILURE_WINDOW)
+        return
+    with _lock:
+        now = time.time()
+        count, expires = _failures
+        if expires <= now:
+            count, expires = 0, now + FAILURE_WINDOW
+        _failures = (count + 1, expires)
+
+
+def recent_failures() -> int:
+    """Wrong passwords from all clients in the current window."""
+    r = _redis()
+    if r is not None:
+        return int(r.get(_FAILURES_KEY) or 0)
+    with _lock:
+        count, expires = _failures
+        return count if expires > time.time() else 0
 
 
 def count_locked() -> int:

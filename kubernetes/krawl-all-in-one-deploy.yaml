@@ -203,6 +203,8 @@ data:
       server_headers: ["Apache/2.4.41 (Ubuntu)", "nginx/1.18.0", "Microsoft-IIS/10.0", "cloudflare", "AmazonS3", "gunicorn/20.1.0"]
       # Headers that carry the real client IP behind a proxy, checked in order.
       proxy_headers: [CF-Connecting-IP, X-Forwarded-For, X-Real-IP]
+      # Ingress or proxy IPs/CIDRs allowed to set them. Empty accepts them from anyone.
+      trusted_proxies: []
     # A POST/PUT with any of these form fields is logged as a credential attempt.
     credentials:
       username_fields: [username, user, login, email, log, userid, account]
