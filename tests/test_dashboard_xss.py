@@ -192,3 +192,35 @@ def test_generated_pages_cannot_run_scripts(monkeypatch, content_type):
     response = asyncio.run(honeypot.trap_page(Request(scope), "p"))
     assert response.media_type == content_type
     assert response.headers["content-security-policy"] == "script-src 'none'"
+
+
+@pytest.mark.parametrize(
+    ("action", "ip", "status", "stored"),
+    [
+        ("ban", " 192.168.1.100 ", 200, "192.168.1.100"),
+        ("ban", "2a00::1", 200, "2a00::1"),
+        ("ban", "<img src=x>", 400, None),
+        ("ban", PAYLOAD, 400, None),
+        ("ban", "10.0.0.0/8", 400, None),
+        ("unban", PAYLOAD, 200, PAYLOAD),
+        ("reset", PAYLOAD, 200, PAYLOAD),
+    ],
+)
+def test_only_an_address_can_be_banned(monkeypatch, action, ip, status, stored):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from routes import api
+
+    seen = []
+    stats = SimpleNamespace(
+        force_ban=lambda ip: seen.append(ip) or True,
+        set_ban_override=lambda ip, _: seen.append(ip) or True,
+    )
+    monkeypatch.setattr(api, "get_db", lambda: SimpleNamespace(ip_stats=stats))
+    app = FastAPI()
+    app.include_router(api.router)
+    app.dependency_overrides[api.require_auth] = lambda: None
+    reply = TestClient(app).post("/api/ban-override", json={"ip": ip, "action": action})
+    assert reply.status_code == status
+    assert seen == ([stored] if stored else [])

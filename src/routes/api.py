@@ -45,6 +45,7 @@ from database.text_filters import (
 )
 from dependencies import get_client_ip, get_db, rule_label
 from detection import get_detection
+from ip_utils import is_plain_ip
 from logger import get_app_logger
 from period import period_query, resolve_period
 
@@ -243,6 +244,13 @@ async def ban_override(request: Request, body: BanOverrideRequest):
         )
 
     if body.action == "ban":
+        # force_ban creates the row, so only a real address may get that far.
+        # unban and reset stay open to clear bad rows stored earlier.
+        body.ip = body.ip.strip()
+        if not is_plain_ip(body.ip):
+            return JSONResponse(
+                content={"error": "Invalid IP address"}, status_code=400
+            )
         success = await asyncio.to_thread(db.ip_stats.force_ban, body.ip)
     else:
         success = await asyncio.to_thread(
