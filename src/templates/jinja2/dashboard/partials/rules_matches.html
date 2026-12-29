@@ -11,7 +11,7 @@
         {% for match in matches %}
         <tr>
             <td class="ts-cell">{{ match.timestamp | format_ts }}</td>
-            <td><a class="ip-link" href="#ip-insight/{{ match.ip | e }}" @click.prevent="openIpInsight('{{ match.ip | e }}')">{{ match.ip | e }}</a></td>
+            <td><a class="ip-link" href="#ip-insight/{{ match.ip | e }}" @click.prevent="openIpInsight({{ match.ip | tojson | forceescape }})">{{ match.ip | e }}</a></td>
             <td><span class="method-badge method-{{ match.method | lower | e }}">{{ match.method | e }}</span></td>
             <td><code>{{ match.path | e }}</code></td>
             <td><code>{{ match.matched_pattern | e }}</code>{% if match.legacy %} <span class="muted fs-sm" title="Stored before rule names were recorded; attributed to this rule by its attack type">by attack type</span>{% endif %}</td>

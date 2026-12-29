@@ -30,11 +30,13 @@ from database.startup import purge_ignored_ips
 from models import AccessLog, AttackDetection, CategoryHistory, IpStats
 
 IGNORED = ["127.0.0.0/8", "10.0.0.0/8"]
+# Stored by releases that accepted any IPv6 zone (GHSA-qq62-gpm9-v6hr).
+ZONED = "2a00::%'+alert(1)+'"
 
 
 def _seed(session):
-    """Two ignored IPs and one public one, each with events attached."""
-    for ip in ("127.0.0.1", "10.1.2.3", "203.0.113.7"):
+    """Two ignored IPs, a zoned one and a public one, each with events attached."""
+    for ip in ("127.0.0.1", "10.1.2.3", ZONED, "203.0.113.7"):
         session.add(
             IpStats(
                 ip=ip,
@@ -78,8 +80,8 @@ def test_scan_avoids_event_tables():
     finally:
         event.remove(db._engine, "before_cursor_execute", record)
 
-    # Correctness first: both ignored IPs gone from every table, public IP intact.
-    assert removed == 2, f"expected 2 ignored IPs, got {removed}"
+    # Correctness first: all ignored IPs gone from every table, public IP intact.
+    assert removed == 3, f"expected 3 ignored IPs, got {removed}"
     remaining = {r.ip for r in session.query(IpStats).all()}
     assert remaining == {"203.0.113.7"}, remaining
     assert {r.ip for r in session.query(AccessLog).all()} == {"203.0.113.7"}

@@ -32,6 +32,10 @@ server:
   server_headers: ["Apache/2.4.41 (Ubuntu)", "nginx/1.18.0", "Microsoft-IIS/10.0", "cloudflare", "AmazonS3", "gunicorn/20.1.0"]
   # Headers that carry the real client IP behind a proxy, checked in order.
   proxy_headers: [CF-Connecting-IP, X-Forwarded-For, X-Real-IP]
+  # Your reverse proxy's IPs/CIDRs, e.g. ["10.0.0.5", "172.18.0.0/16"]. When set, the
+  # headers above count only on connections from them, so visitors cannot fake their
+  # IP. Empty accepts the headers from anyone. See docs/reverse-proxy.md
+  trusted_proxies: []
 
 links:
   min_length: 5
@@ -220,6 +224,18 @@ enrichment:
   # Optional VPNDetection key, sent with each lookup; the VPN flag takes one,
   # free at https://app.vpndetection.io. Also KRAWL_VPNDETECTION_API_KEY.
   vpndetection_api_key: ""
+  # Offline geolocation switch for IP enrichment (country, city, ASN).
+  # Off (default): lookups go to ip-api.com, as before.
+  # On: lookups read only from the local MMDB files below, and ip-api.com is
+  # never called. Also KRAWL_OFFLINE_MMDB_ENABLED.
+  offline_mmdb_enabled: false
+  # Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout
+  # (city, region, coordinates and time zone come from the City layout).
+  # Also KRAWL_OFFLINE_MMDB_PATH.
+  offline_mmdb_path: ""
+  # Optional path to a local MMDB file in the GeoLite2-ASN layout, for the ASN
+  # and organisation. Also KRAWL_OFFLINE_ASN_MMDB_PATH.
+  offline_asn_mmdb_path: ""
 
 tarpit:
   enabled: false  # Opt-in: trap AI agents with slow responses and random text
@@ -281,7 +297,7 @@ ai:
     back unescaped.
 
 banlist:
-  export_path:  # Public banlist download path, e.g. "/public_banlist.txt". Unauthenticated, and supports the same ?categories= and ?fwtype= parameters as the main banlist API. Empty = disabled.
+  export_path:  # Public banlist download path, e.g. "/public_banlist.txt". Unauthenticated, and supports the same ?categories=, ?fwtype= and ?max_last_seen_age= parameters as the main banlist API. Empty = disabled.
 #  sources:
 #    - "https://demo.krawlme.com/das_dashboard/api/export-ips?categories=attacker&fwtype=raw" # Upstream banlist URLs to fetch, e.g. ["https://krawl.example.com/public_banlist.txt"]. You can add an array of URLs here. Even external "".txt" banlists are supported.
   refresh_interval: 3600  # Seconds between fetches
@@ -290,3 +306,7 @@ deception:
   # Imports src/templates/deception at startup; "/" in a filename becomes a path
   # separator (test_blabla.html -> /test/blabla). Zips upload via the dashboard.
   import_pages: true
+  # Your own JavaScript, without <script> tags, added to every deception and trap
+  # page. A page's own snippet (Deception tab) replaces it. Never runs in the
+  # dashboard. Also KRAWL_DECEPTION_CUSTOM_JS.
+  custom_js: ""

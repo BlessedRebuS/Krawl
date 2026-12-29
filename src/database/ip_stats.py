@@ -8,7 +8,7 @@ category_history, and tracked_ips tables.
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, literal, or_, text, tuple_
+from sqlalchemy import and_, func, literal, or_, text, tuple_
 
 from config import get_config, pruned_window
 from dashboard_cache import pagination
@@ -634,7 +634,9 @@ class IpStatsRepo:
         finally:
             self._db.close_session()
 
-    def get_unenriched_ips(self, limit: int = 100) -> list[str]:
+    def get_unenriched_ips(
+        self, limit: int = 100, country_only_ok: bool = False
+    ) -> list[str]:
         """
         Get IPs that still have no geolocation, newest activity first.
 
@@ -653,17 +655,28 @@ class IpStatsRepo:
 
         Returns:
             List of IP addresses without geolocation data
+
+            country_only_ok also counts a row with a country but no
+            coordinates as enriched, for offline MMDB files that carry no
+            coordinates (GeoLite2-Country layout) or lookups that return
+            only an ASN.
         """
+        missing = or_(
+            IpStats.latitude.is_(None),
+            IpStats.longitude.is_(None),
+        )
+        if country_only_ok:
+            missing = and_(
+                missing,
+                IpStats.country_code.is_(None),
+                IpStats.country.is_(None),
+                IpStats.asn.is_(None),
+            )
         session = self._db.session
         try:
             ips = (
                 session.query(IpStats.ip)
-                .filter(
-                    or_(
-                        IpStats.latitude.is_(None),
-                        IpStats.longitude.is_(None),
-                    ),
-                )
+                .filter(missing)
                 .order_by(IpStats.last_seen.desc())
                 .limit(limit)
                 .all()
@@ -1549,23 +1562,33 @@ class IpStatsRepo:
         finally:
             self._db.close_session()
 
-    def get_ips_for_export(self, categories: list[str]) -> list[str]:
+    def get_ips_for_export(
+        self,
+        categories: list[str],
+        max_last_seen_age: timedelta | None = None,
+    ) -> list[str]:
         """
         Return IP strings filtered by categories, for banlist export.
         Only SELECT the ip column for minimal overhead.
-        Includes force-banned IPs (ban_override=True) regardless of category.
+        Includes force-banned IPs (ban_override=True) regardless of category
+        or last-seen age, and manually categorized IPs regardless of age.
         Excludes force-unbanned IPs (ban_override=False).
         """
         session = self._db.session
         try:
             # UNION, not OR: an OR across both seq-scans ip_stats (12s vs 14ms).
-            query = (
-                session.query(IpStats.ip)
-                .filter(
-                    IpStats.category.in_(categories),
-                    IpStats.ban_override.isnot(False),
+            categorized = session.query(IpStats.ip).filter(
+                IpStats.category.in_(categories),
+                IpStats.ban_override.isnot(False),
+            )
+            if max_last_seen_age is not None:
+                cutoff = datetime.now() - max_last_seen_age
+                categorized = categorized.filter(
+                    (IpStats.last_seen >= cutoff) | (IpStats.manual_category.is_(True))
                 )
-                .union(session.query(IpStats.ip).filter(IpStats.ban_override.is_(True)))
+
+            query = categorized.union(
+                session.query(IpStats.ip).filter(IpStats.ban_override.is_(True))
             )
             return [row.ip for row in query.all()]
         finally:

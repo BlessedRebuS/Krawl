@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
     text,
     true,
 )
@@ -474,6 +475,13 @@ class GeneratedPage(Base):
         DateTime, nullable=False, default=datetime.utcnow, index=True
     )
     access_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    # Whether the page's own scripts run: only for content the operator chose
+    # (uploaded or bundled), never for what the AI wrote. See page_scripts.py.
+    allow_scripts: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # The operator's snippet for this page; empty = the deception.custom_js default.
+    custom_js: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     def __repr__(self) -> str:
         return f"<GeneratedPage(path='{self.path}', accesses={self.access_count})>"

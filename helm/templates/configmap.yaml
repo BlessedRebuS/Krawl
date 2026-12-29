@@ -12,6 +12,7 @@ data:
       delay: {{ .Values.config.server.delay }}
       server_headers: {{ .Values.config.server.server_headers | toJson }}
       proxy_headers: {{ .Values.config.server.proxy_headers | toJson }}
+      trusted_proxies: {{ .Values.config.server.trusted_proxies | default list | toJson }}
     credentials:
       username_fields: {{ .Values.config.credentials.username_fields | toJson }}
       password_fields: {{ .Values.config.credentials.password_fields | toJson }}
@@ -27,6 +28,7 @@ data:
       token_tries: {{ .Values.config.canary.token_tries }}
     deception:
       import_pages: {{ .Values.config.deception.import_pages }}
+      custom_js: {{ .Values.config.deception.custom_js | default "" | toJson }}
     dashboard:
       secret_path: {{ .Values.config.dashboard.secret_path | toYaml }}
       cache_warmup: {{ .Values.config.dashboard.cache_warmup }}
@@ -126,6 +128,9 @@ data:
       api_key_param: {{ .Values.config.map.api_key_param | default "api_key" | quote }}
     enrichment:
       vpndetection_enabled: {{ .Values.config.enrichment.vpndetection_enabled }}
+      offline_mmdb_enabled: {{ .Values.config.enrichment.offline_mmdb_enabled | default false }}
+      offline_mmdb_path: {{ .Values.config.enrichment.offline_mmdb_path | default "" | quote }}
+      offline_asn_mmdb_path: {{ .Values.config.enrichment.offline_asn_mmdb_path | default "" | quote }}
     tarpit:
       enabled: {{ .Values.config.tarpit.enabled }}
       delay_seconds: {{ .Values.config.tarpit.delay_seconds }}

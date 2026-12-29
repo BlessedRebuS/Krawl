@@ -33,6 +33,58 @@ def _parse_ignored_networks(entries: tuple[str, ...]) -> tuple:
     return tuple(networks)
 
 
+@lru_cache(maxsize=8)
+def parse_networks(entries: tuple[str, ...]) -> tuple:
+    """IPs/CIDRs as ip_network objects; ValueError on the first bad one."""
+    return tuple(ipaddress.ip_network(entry, strict=False) for entry in entries)
+
+
+def _is_trusted(ip_str: str, networks: tuple) -> bool:
+    if not is_plain_ip(ip_str):
+        return False
+    ip = ipaddress.ip_address(ip_str)
+    # A dual-stack socket reports IPv4 peers as ::ffff:10.0.0.1
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return any(ip.version == net.version and ip in net for net in networks)
+
+
+def client_behind_proxies(
+    peer: str, header_values: list[str], trusted: tuple[str, ...]
+) -> str:
+    """Real client of a connection from `peer`, believing only trusted proxies.
+
+    `header_values` holds the value of each configured proxy header present, in
+    order. Proxies append to X-Forwarded-For, so everything left of the last
+    address no trusted proxy owns was sent by the client and proves nothing.
+    """
+    networks = parse_networks(trusted)
+    if not _is_trusted(peer, networks):
+        return peer
+    for value in header_values:
+        hops = [hop.strip() for hop in value.split(",")]
+        for hop in reversed(hops):
+            if not is_plain_ip(hop):
+                break  # not something a proxy writes: try the next header
+            if not _is_trusted(hop, networks):
+                return hop
+        else:
+            return hops[0]  # the request started at a trusted address
+    return peer
+
+
+def is_plain_ip(ip_str: str) -> bool:
+    """True for a single IPv4/IPv6 address without a zone, private ones included.
+
+    A zone ("fe80::1%eth0") only means something on the local link, and
+    ip_address() accepts any text in it, quotes and markup included.
+    """
+    try:
+        ip = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    return not getattr(ip, "scope_id", None)
+
+
 def is_ignored_ip(
     ip_str: str,
     ignored_entries: list[str] | None = None,
@@ -64,10 +116,9 @@ def is_ignored_ip(
         if ignore_ipv6 is None:
             ignore_ipv6 = config.ipv6_ignore
 
-    try:
-        ip = ipaddress.ip_address(ip_str)
-    except ValueError:
+    if not is_plain_ip(ip_str):
         return True
+    ip = ipaddress.ip_address(ip_str)
 
     # Blanket IPv6 drop: rotating proxy pools make per-address tracking
     # worthless and unbounded. Requests are still written to the access log.

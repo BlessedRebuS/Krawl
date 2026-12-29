@@ -15,7 +15,7 @@ A Helm chart for deploying the Krawl honeypot application on Kubernetes.
 
 ```bash
 helm install krawl oci://ghcr.io/blessedrebus/krawl-chart \
-  --version 3.0.1 \
+  --version 3.1.0 \
   --namespace krawl-system \
   --create-namespace \
   -f values.yaml  # optional
@@ -23,7 +23,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart \
 
 ### From the Helm Repository
 
-For tools that do not support OCI registries. It lists stable releases only, from 3.0.1 onwards.
+For tools that do not support OCI registries. It lists stable releases only, from 3.1.0 onwards.
 
 ```bash
 helm repo add krawl https://blessedrebus.github.io/Krawl/charts
@@ -67,6 +67,9 @@ helm install krawl ./helm -n krawl-system --create-namespace \
   --set redis.password=your-redis-password \
   --set replicaCount=2
 ```
+
+Instead of choosing a PostgreSQL password you can let the chart make one with
+`--set postgres.generatePassword=true`.
 
 This deploys PostgreSQL and Redis StatefulSets with Services in the same namespace. Persistence is enabled by default.
 
@@ -295,6 +298,8 @@ The Krawl service already includes `externalTrafficPolicy: Local` by default to 
 | `cloudflare.existingSecret.accountIdKey` / `.authTokenKey` | Keys in that Secret | `cloudflare-account-id` / `cloudflare-auth-token` |
 | `extraEnv` | Extra env vars for the Krawl container (list of `name`/`value` or `valueFrom` entries) | `[]` |
 | `extraEnvFrom` | Extra `envFrom` sources (`secretRef` / `configMapRef`) — escape hatch for External Secrets Operator / Vault | `[]` |
+| `extraVolumes` | Extra pod volumes, e.g. a PVC or ConfigMap holding the MMDB files for offline geolocation | `[]` |
+| `extraVolumeMounts` | Extra mounts for the Krawl container, paired with `extraVolumes` | `[]` |
 
 ### API Configuration
 
@@ -324,7 +329,8 @@ The Krawl service already includes `externalTrafficPolicy: Local` by default to 
 | `postgres.host` | PostgreSQL hostname (also used as Service name when bundled) | `postgres` |
 | `postgres.port` | PostgreSQL port | `5432` |
 | `postgres.user` | PostgreSQL username | `krawl` |
-| `postgres.password` | PostgreSQL password | `krawl` |
+| `postgres.password` | PostgreSQL password, read by the database only when its volume is created ([changing it](#postgresql-password)) | `krawl` |
+| `postgres.generatePassword` | Make a random password on a new install, and keep the one already in the cluster otherwise | `false` |
 | `postgres.database` | PostgreSQL database name | `krawl` |
 | `postgres.existingSecret.name` | Externally-managed Secret for the PostgreSQL credentials (skips the chart-managed Secret; used by the Krawl Deployment, bundled StatefulSet and migration Job) | `""` |
 | `postgres.existingSecret.passwordKey` | Key holding the password | `postgres-password` |
@@ -508,7 +514,7 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `config.banlist.export_path` | Public banlist download path, e.g. `/public_banlist.txt`. Supports the same `?categories=` / `?fwtype=` parameters as the main API. Empty = disabled | `""` |
+| `config.banlist.export_path` | Public banlist download path, e.g. `/public_banlist.txt`. Supports the same `?categories=` / `?fwtype=` / `?max_last_seen_age=` parameters as the main API. Empty = disabled | `""` |
 | `config.banlist.sources` | Upstream banlist URLs to fetch and merge | `[]` |
 | `config.banlist.refresh_interval` | Seconds between upstream fetches | `3600` |
 
@@ -518,6 +524,9 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 |-----------|-------------|---------|
 | `config.enrichment.vpndetection_enabled` | Also look each newly seen IPv4 attacker up on VPNDetection and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
 | `config.enrichment.vpndetection_api_key` | Optional VPNDetection key; stored in a chart-managed Secret and injected as `KRAWL_VPNDETECTION_API_KEY` | `""` |
+| `config.enrichment.offline_mmdb_enabled` | Read geolocation from local MMDB files instead of ip-api.com; mount the files with `extraVolumes` / `extraVolumeMounts` | `false` |
+| `config.enrichment.offline_mmdb_path` | Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout | `""` |
+| `config.enrichment.offline_asn_mmdb_path` | Optional path to a local MMDB file in the GeoLite2-ASN layout | `""` |
 
 ### Tarpit
 
@@ -531,6 +540,7 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `config.deception.import_pages` | Auto-import HTML deception pages from `src/templates/deception/` at startup | `true` |
+| `config.deception.custom_js` | Your own JavaScript, without `<script>` tags, added to every deception and trap page (never to the dashboard) | `""` |
 | `customTemplate.enabled` | Mount a custom honeypot page template at `/etc/krawl/templates/custom_page.html` | `false` |
 | `customTemplate.content` | Inline HTML for that template | Example page |
 
@@ -598,7 +608,7 @@ kubectl get secret krawl-server -n krawl-system \
 ### Scalable with bundled PostgreSQL and Redis (default)
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 \
   --set replicaCount=3 \
   --set postgres.password=your-password \
   --set redis.password=your-redis-password \
@@ -608,7 +618,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
 ### Scalable with external PostgreSQL and Redis
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 \
   --set replicaCount=3 \
   --set postgres.enabled=false \
   --set postgres.host=your-postgres-host \
@@ -622,7 +632,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
 ### Standalone with custom settings
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 \
   --set mode=standalone \
   --set postgres.enabled=false \
   --set redis.enabled=false \
@@ -644,8 +654,23 @@ helm upgrade krawl ./helm \
 ## Upgrading
 
 ```bash
-helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 -f values.yaml
+helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 -f values.yaml
 ```
+
+### PostgreSQL password
+
+PostgreSQL reads its password only when the volume is created, so an upgrade never needs a new one
+and changing just the value locks Krawl out. To change it on a running install:
+
+```bash
+kubectl exec -it -n krawl-system statefulset/krawl-postgres -- psql -U krawl -d krawl -c '\password krawl'
+helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 -f values.yaml \
+  --set postgres.password=the-same-new-password
+```
+
+`postgres.generatePassword=true` keeps the password already stored in the `krawl-postgres` Secret,
+so it is safe to turn on for an existing install, but it does not replace a default password there.
+Leave it off with Argo CD and other tools that render the chart without reading the cluster.
 
 ## Uninstalling
 

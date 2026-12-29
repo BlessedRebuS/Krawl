@@ -205,6 +205,17 @@ extraEnvFrom: []
 #  - secretRef:
 #      name: krawl-external-secrets
 
+# Extra volumes and mounts for the Krawl container, e.g. the MMDB files for
+# config.enrichment.offline_mmdb_path, which the chart does not ship.
+extraVolumes: []
+#  - name: geoip
+#    persistentVolumeClaim:
+#      claimName: krawl-geoip
+extraVolumeMounts: []
+#  - name: geoip
+#    mountPath: /app/geoip
+#    readOnly: true
+
 # Application configuration (config.yaml structure)
 config:
   server:
@@ -212,6 +223,10 @@ config:
     delay: 100
     server_headers: ["Apache/2.4.41 (Ubuntu)", "nginx/1.18.0", "Microsoft-IIS/10.0", "cloudflare", "AmazonS3", "gunicorn/20.1.0"]  # Server header picked at random
     proxy_headers: [CF-Connecting-IP, X-Forwarded-For, X-Real-IP]  # Real client IP headers, in order
+    # Your ingress or proxy IPs/CIDRs (usually the pod CIDR). When set, proxy_headers count
+    # only on connections from them, so visitors cannot fake their IP. Empty accepts them
+    # from anyone. See docs/reverse-proxy.md
+    trusted_proxies: []
   credentials:  # A POST/PUT with any of these form fields is logged as a credential attempt
     username_fields: [username, user, login, email, log, userid, account]
     password_fields: [password, pass, passwd, pwd, passphrase]
@@ -227,6 +242,10 @@ config:
     token_tries: 10
   deception:
     import_pages: true  # Auto-import HTML deception pages from src/templates/deception/ at startup
+    # Your own JavaScript, without <script> tags, added to every deception and
+    # trap page. A page's own snippet (Deception tab) replaces it. Never runs in
+    # the dashboard. Use a block scalar (custom_js: |) for several lines.
+    custom_js: ""
   dashboard:
     secret_path: null  # Auto-generated if not set, or set to "/my-secret-dashboard"
     cache_warmup: true  # Pre-compute dashboard data every 5 minutes. In scalable mode with Redis, consider setting to false — table caching handles it.
@@ -394,6 +413,14 @@ config:
     # Never lands in the ConfigMap: it becomes a chart-managed Secret injected
     # as KRAWL_VPNDETECTION_API_KEY.
     vpndetection_api_key: ""
+    # Offline geolocation switch. Off (default): lookups go to ip-api.com.
+    # On: lookups read only from the local MMDB files below, and ip-api.com is
+    # never called. Mount the files with extraVolumes / extraVolumeMounts.
+    offline_mmdb_enabled: false
+    # Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout.
+    offline_mmdb_path: ""
+    # Optional path to a local MMDB file in the GeoLite2-ASN layout.
+    offline_asn_mmdb_path: ""
 
   tarpit:
     enabled: false  # Opt-in: trap AI agents with slow responses and random text
@@ -432,7 +459,13 @@ postgres:
   host: "postgres"
   port: 5432
   user: "krawl"
+  # Change it before the first install. PostgreSQL keeps the password its volume was
+  # created with: on a running install change it in the database first.
   password: "krawl"
+  # Make a random password on a new install and ignore `password`. An existing install
+  # keeps the password in its Secret. Not for tools that render the chart without
+  # reading the cluster (Argo CD, `helm template`): they would make a new one each time.
+  generatePassword: false
   database: "krawl"
   # Read credentials from an externally-managed Secret. `name` empty = use the
   # chart-managed Secret built from `password` above. Any connection key left

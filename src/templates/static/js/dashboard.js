@@ -394,7 +394,7 @@ document.addEventListener('alpine:init', () => {
         dashboardPath: window.__DASHBOARD_PATH__ || '',
 
         // Export IPs modal
-        exportModal: { show: false, categories: ['attacker'], fwtype: 'raw', error: '', loading: false, mergeBanlists: false, excludeCdn: ['cloudflare', 'fastly', 'cloudfront', 'google', 'bunny'] },
+        exportModal: { show: false, categories: ['attacker'], fwtype: 'raw', error: '', loading: false, mergeBanlists: false, maxLastSeenAge: '', excludeCdn: ['cloudflare', 'fastly', 'cloudfront', 'google', 'bunny'] },
         settingsModal: { show: false },
         banlistSources: [],
         showBanlistSources: false,
@@ -417,6 +417,7 @@ document.addEventListener('alpine:init', () => {
         // Auth state (UI only — actual security enforced server-side via cookie)
         authenticated: false,
         authModal: { show: false, password: '', error: '', loading: false },
+        scriptModal: { show: false, path: '', customJs: '', allowScripts: false, error: '', loading: false },
         uploadModal: { show: false, path: '', fileName: '', fileContent: '', error: '', success: '', loading: false, dragging: false },
 
         // Expand overlay state
@@ -847,6 +848,9 @@ document.addEventListener('alpine:init', () => {
             if (this.exportModal.excludeCdn.length > 0) {
                 params.set('exclude_cdn', this.exportModal.excludeCdn.slice().sort().join(','));
             }
+            if (this.exportModal.maxLastSeenAge) {
+                params.set('max_last_seen_age', this.exportModal.maxLastSeenAge);
+            }
             return `${window.location.origin}${this.dashboardPath}/api/export-ips?${params}`;
         },
 
@@ -880,6 +884,9 @@ document.addEventListener('alpine:init', () => {
                 }
                 if (this.exportModal.excludeCdn.length > 0) {
                     params.set('exclude_cdn', this.exportModal.excludeCdn.join(','));
+                }
+                if (this.exportModal.maxLastSeenAge) {
+                    params.set('max_last_seen_age', this.exportModal.maxLastSeenAge);
                 }
                 const resp = await fetch(`${this.dashboardPath}/api/export-ips?${params}`, {
                     credentials: 'same-origin',
@@ -1575,11 +1582,11 @@ window.deleteGeneratedPage = async function(path) {
 
 window.deleteSearchGeneratedPage = async function(btn, path) {
     const dashboardPath = window.__DASHBOARD_PATH__ || '';
-    const confirmed = await krawlModal.confirm('Delete "' + path + '"? This cannot be undone.');
+    const confirmed = await krawlModal.confirm('Delete "' + escapeHtml(path) + '"? This cannot be undone.');
     if (!confirmed) return;
     try {
         await fetch(dashboardPath + '/api/delete-generated-pages?ids=' + encodeURIComponent(path), { method: 'POST' });
-        krawlModal.success('Deleted ' + path);
+        krawlModal.success('Deleted ' + escapeHtml(path));
         const row = btn.closest('tr');
         if (row) row.remove();
         const summary = document.querySelector('.search-results-summary');
@@ -1724,6 +1731,42 @@ window.openUploadModal = function() {
     Object.assign(app.uploadModal, { show: true, path: '', fileName: '', fileContent: '', error: '', success: '', loading: false, dragging: false });
 };
 
+window.openPageScripts = async function(path) {
+    const app = _getAlpineData();
+    if (!app) return;
+    try {
+        const resp = await fetch(`${window.__DASHBOARD_PATH__}/api/generated-page-scripts?path=${encodeURIComponent(path)}`);
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        Object.assign(app.scriptModal, { show: true, path, customJs: data.custom_js, allowScripts: data.allow_scripts, error: '', loading: false });
+    } catch (error) {
+        krawlModal.error(escapeHtml(error.message || 'Could not load the page settings'));
+    }
+};
+
+window.submitPageScripts = async function() {
+    const app = _getAlpineData();
+    if (!app) return;
+    const modal = app.scriptModal;
+    modal.error = '';
+    modal.loading = true;
+    try {
+        const resp = await fetch(`${window.__DASHBOARD_PATH__}/api/generated-page-scripts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: modal.path, custom_js: modal.customJs, allow_scripts: modal.allowScripts }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error);
+        modal.show = false;
+        krawlModal.toast('Page JavaScript saved');
+        window.reloadGeneratedPagesTable();
+    } catch (error) {
+        modal.error = error.message || 'Could not save';
+    }
+    modal.loading = false;
+};
+
 window.handleUploadFile = function(event) {
     const file = event.target.files[0];
     if (file) _processUploadFile(file);
@@ -1859,7 +1902,7 @@ async function _processZipFile(file) {
 function _loadJSZip() {
     return new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+        script.src = `${window.__DASHBOARD_PATH__}/static/vendor/js/jszip.min.js`;
         script.onload = resolve;
         script.onerror = () => reject(new Error('Failed to load JSZip library'));
         document.head.appendChild(script);
@@ -2577,9 +2620,8 @@ function _reloadExpandOverlay() {
 
 // Escape HTML to prevent XSS when inserting into innerHTML
 function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    // Quotes too: callers also build title="" and aria-label="" from the result.
+    return String(str ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
 // Icon set — inline Octicons on a 16 viewBox, sized and colored by CSS (.icon*).

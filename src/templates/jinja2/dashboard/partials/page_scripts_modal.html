@@ -1,0 +1,43 @@
+{# JavaScript settings of one deception page - Alpine.js controlled #}
+<div class="auth-modal"
+     x-show="scriptModal.show"
+     x-cloak
+     @click.self="scriptModal.show = false"
+     @keydown.escape.window="scriptModal.show && (scriptModal.show = false)"
+>
+    <div class="auth-modal-content upload-modal-content">
+        <div class="auth-modal-header">
+            <div class="auth-modal-title">
+                <h3>Page JavaScript</h3>
+            </div>
+            <span class="auth-modal-close" @click="scriptModal.show = false">&times;</span>
+        </div>
+        <div class="auth-modal-body">
+            <p class="auth-modal-description" x-text="scriptModal.path"></p>
+
+            <div class="auth-modal-input-group">
+                <label class="field-label-caps" for="page-custom-js">Custom JavaScript</label>
+                <textarea id="page-custom-js" class="auth-modal-input" rows="10" spellcheck="false"
+                          x-model="scriptModal.customJs"
+                          placeholder="No <script> tag. Empty uses the deception.custom_js default."></textarea>
+            </div>
+
+            <div class="auth-modal-input-group m-0">
+                <label class="fs-sm">
+                    <input type="checkbox" class="checkbox" x-model="scriptModal.allowScripts" />
+                    Also run the scripts inside the page itself
+                </label>
+                <p class="faint fs-2xs m-0 mt-3">Leave this off for AI-generated pages: visitors can influence what is in them.</p>
+            </div>
+
+            <p class="auth-modal-error form-status form-status-error" x-show="scriptModal.error" x-text="scriptModal.error" x-cloak></p>
+
+            <div class="auth-modal-footer mt-5">
+                <button type="button" class="auth-modal-btn auth-modal-btn-cancel" @click="scriptModal.show = false">Cancel</button>
+                <button type="button" class="auth-modal-btn auth-modal-btn-submit"
+                        :disabled="scriptModal.loading"
+                        @click="submitPageScripts()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>

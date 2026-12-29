@@ -364,9 +364,8 @@ function _campaignLabel() {
 }
 
 function _escapeHtml(value) {
-    const el = document.createElement('span');
-    el.textContent = value;
-    return el.innerHTML;
+    // Quotes too: callers also build title="" and aria-label="" from the result.
+    return String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
 /** Shorten from the middle: both the root of a path and its leaf identify it

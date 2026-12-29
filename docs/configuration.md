@@ -21,7 +21,7 @@ The variable name is `KRAWL_` plus the setting path in upper case, so `dashboard
 becomes `KRAWL_DASHBOARD_PASSWORD`.
 
 <details markdown>
-<summary><b>Server and link generation</b> (17 variables)</summary>
+<summary><b>Server and link generation</b> (18 variables)</summary>
 
 How Krawl presents itself and shapes the maze of generated pages.
 
@@ -33,6 +33,7 @@ How Krawl presents itself and shapes the maze of generated pages.
 | `KRAWL_SERVER_HEADER` | HTTP Server header for deception; empty picks one of `KRAWL_SERVER_HEADERS` | `""` |
 | `KRAWL_SERVER_HEADERS` | Comma-separated Server headers to pick from at random | Apache, nginx, IIS, cloudflare, AmazonS3, gunicorn |
 | `KRAWL_PROXY_HEADERS` | Comma-separated headers carrying the real client IP behind a proxy, checked in order | `CF-Connecting-IP,X-Forwarded-For,X-Real-IP` |
+| `KRAWL_TRUSTED_PROXIES` | Comma-separated IPs/CIDRs of your reverse proxies. When set, proxy headers count only on connections from them; empty accepts them from anyone ([details](reverse-proxy.md#trusting-only-your-proxy)) | `""` |
 | `KRAWL_LINKS_LENGTH_RANGE` | Link length range as `min,max` | `5,15` |
 | `KRAWL_LINKS_PER_PAGE_RANGE` | Links per page as `min,max` | `10,15` |
 | `KRAWL_CHAR_SPACE` | Characters used for link generation | `abcdefgh...` |
@@ -72,7 +73,7 @@ Dashboard access, cache warmup, Prometheus and log level.
 </details>
 
 <details markdown>
-<summary><b>Database, retention, map and backups</b> (18 variables)</summary>
+<summary><b>Database, retention, map and backups</b> (21 variables)</summary>
 
 Storage location, how long data is kept, and the dump job.
 
@@ -87,6 +88,9 @@ Storage location, how long data is kept, and the dump job.
 | `KRAWL_MAP_API_KEY_PARAM` | Name of that query parameter (`api_key`, `apikey`, `key`) | `api_key` |
 | `KRAWL_VPNDETECTION_ENABLED` | Also look each newly seen IPv4 attacker up on [VPNDetection](https://vpndetection.io) and mark its VPN, Tor and proxy hits `is_proxy` | `false` |
 | `KRAWL_VPNDETECTION_API_KEY` | Optional VPNDetection key, sent with each lookup; its VPN flag takes one | _(empty)_ |
+| `KRAWL_OFFLINE_MMDB_ENABLED` | Offline geolocation: read a local MMDB file instead of calling ip-api.com | `false` |
+| `KRAWL_OFFLINE_MMDB_PATH` | Path to a local MMDB file in the GeoLite2-City or GeoLite2-Country layout | _(empty)_ |
+| `KRAWL_OFFLINE_ASN_MMDB_PATH` | Optional path to a local MMDB file in the GeoLite2-ASN layout, for the ASN and organisation | _(empty)_ |
 | `KRAWL_IPV6_IGNORE` | Drop IPv6 requests entirely: still logged to stdout, never persisted, ban-checked or exported | `false` |
 | `KRAWL_IPV6_PURGE_EXISTING` | Also delete existing IPv6 rows at the next nightly cleanup, 03:00 (irreversible; requires `KRAWL_IPV6_IGNORE`) | `false` |
 | `KRAWL_RETENTION_NON_SUSPICIOUS` | Keep non-suspicious logs, clean IPs and their history this long (`12h`, `30d`, `2w`, `6m`, `1y`) | `30d` |
@@ -102,7 +106,7 @@ Storage location, how long data is kept, and the dump job.
 </details>
 
 <details markdown>
-<summary><b>Traps: tarpit, deception pages and canary</b> (6 variables)</summary>
+<summary><b>Traps: tarpit, deception pages and canary</b> (7 variables)</summary>
 
 Opt-in traps and the pages served to attackers.
 
@@ -111,6 +115,7 @@ Opt-in traps and the pages served to attackers.
 | `KRAWL_TARPIT_ENABLED` | Trap AI agents with slow responses and random text | `false` |
 | `KRAWL_TARPIT_DELAY_SECONDS` | Extra delay in seconds added per response when tarpit is active | `5` |
 | `KRAWL_DECEPTION_IMPORT_PAGES` | Auto-import deception pages from `src/templates/deception/` at startup | `true` |
+| `KRAWL_DECEPTION_CUSTOM_JS` | Your own JavaScript, without `<script>` tags, added to every deception and trap page (never to the dashboard) | `""` |
 | `KRAWL_CUSTOM_TEMPLATE_PATH` | Path inside the container to a custom HTML template. Template must include `{counter}` and `{content}` placeholders. | `/templates/custom_page.html` |
 | `KRAWL_CANARY_TOKEN_URL` | External canary token URL | None |
 | `KRAWL_CANARY_TOKEN_TRIES` | Requests before showing canary token | `10` |

@@ -382,7 +382,8 @@ each with a button to subject it to timeouts again. See [Tarpit](tarpit.md).
 **Generated Deception Templates** lists every page Krawl generated or you
 uploaded, with when it was created, last accessed, and how often. Select rows
 or pick a date to **Delete** or **Download** them, **Delete All**, or
-**Upload** your own. See [Deception pages](deception_pages.md) and
+**Upload** your own. The `<>` button sets a page's
+[custom JavaScript](deception_pages.md#custom-javascript). See [Deception pages](deception_pages.md) and
 [AI generation](ai_generation.md).
 
 ![Deception](img/deception_dashboard.png)
@@ -457,7 +458,7 @@ The sliders icon in the header opens Settings (log in first).
 
 ## Authentication
 
-The dashboard uses session-based authentication with secure HTTP-only cookies. Protected features (Tracked IPs, Banlist, Timed out, Deception, Rules, Webhooks, Settings and the ban/track actions) require entering the dashboard password. The login includes brute-force protection with IP-based rate limiting and exponential backoff.
+The dashboard uses session-based authentication with secure HTTP-only cookies. Protected features (Tracked IPs, Banlist, Timed out, Deception, Rules, Webhooks, Settings and the ban/track actions) require entering the dashboard password. The login includes brute-force protection with IP-based rate limiting and exponential backoff. After 20 wrong passwords in 10 minutes from all clients together, every login also waits up to 3 seconds: this slows guessing from many IPs without locking you out.
 
 Sessions and the attempt counters live in Redis in scalable mode, so a cookie issued by one replica is accepted by every other one and the lockout applies per attacker rather than per pod. In standalone mode they are held in-process. Sessions expire after 12 hours, attempt counters after 1 hour.
 

@@ -35,7 +35,7 @@
             <td class="data data-mono">
                 <a href="#"
                    class="data-link"
-                   @click.prevent="openIpInsight('{{ item.ip | default('') | e }}')">{{ item.ip | default('') | e }}</a>
+                   @click.prevent="openIpInsight({{ item.ip | default('') | tojson | forceescape }})">{{ item.ip | default('') | e }}</a>
             </td>
             <td class="data data-mono">
                 {% if item.kind == 'file' %}
@@ -45,7 +45,7 @@
                    @click.prevent="viewPayload({{ item.access_log_id }}, $event.currentTarget.dataset.filename)"
                    title="View file">{{ item.filename | default('(untitled)') | e }}</a>
                 {% elif item.path | safe_url %}
-                <a href="{{ item.path | safe_url | e }}" class="data-link" target="_blank" rel="noopener" title="Open in Krawl">{{ item.path | truncate(30) | e }}</a>
+                <a href="{{ item.path | safe_url | e }}" class="data-link" target="_blank" rel="noopener noreferrer" title="Open in Krawl">{{ item.path | truncate(30) | e }}</a>
                 {% elif item.path %}
                 {{ item.path | truncate(30) | e }}
                 {% else %}

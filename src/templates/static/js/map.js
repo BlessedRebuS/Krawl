@@ -539,11 +539,13 @@ function _createIpMarker(ip, animate) {
 
     marker.bindPopup('', { maxWidth: 550, className: 'ip-detail-popup' });
 
+    const safeIp = escapeHtml(ip.ip);
+
     marker.on('click', async function() {
         const loadingPopup = `
             <div style="padding: 12px; min-width: 280px; max-width: 320px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                    <strong style="color: var(--accent); font-size: 14px;">${ip.ip}</strong>
+                    <strong style="color: var(--accent); font-size: 14px;">${safeIp}</strong>
                     <span style="background: ${categoryColor}1a; color: ${categoryColor}; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">${categoryLabels[category]}</span>
                 </div>
                 <div style="text-align: center; padding: 20px; color: var(--text-dim);"><div style="font-size: 12px;">Loading details...</div></div>
@@ -552,22 +554,22 @@ function _createIpMarker(ip, animate) {
         marker.openPopup();
 
         try {
-            const response = await fetch(`${DASHBOARD_PATH}/api/ip-stats/${ip.ip}`);
+            const response = await fetch(`${DASHBOARD_PATH}/api/ip-stats/${encodeURIComponent(ip.ip)}`);
             if (!response.ok) throw new Error('Failed to fetch IP stats');
             const stats = await response.json();
 
             let popupContent = `
                 <div style="padding: 12px; min-width: 200px;">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                        <strong style="color: var(--accent); font-size: 14px;">${ip.ip}</strong>
-                        <button onclick="window.openIpInsight('${ip.ip}')" class="inspect-btn" style="display: inline-flex; align-items: center; padding: 4px; background: none; color: var(--text-dim); border: none; cursor: pointer; border-radius: 4px;" title="Inspect IP">
+                        <strong style="color: var(--accent); font-size: 14px;">${safeIp}</strong>
+                        <button data-ip="${safeIp}" onclick="window.openIpInsight(this.dataset.ip)" class="inspect-btn" style="display: inline-flex; align-items: center; padding: 4px; background: none; color: var(--text-dim); border: none; cursor: pointer; border-radius: 4px;" title="Inspect IP">
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
                         </button>
                     </div>
                     <div style="margin-bottom: 8px;">
                         <span style="background: ${categoryColor}1a; color: ${categoryColor}; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">${categoryLabels[category]}</span>
                     </div>
-                    <span style="color: var(--text-dim); font-size: 12px;">${ip.city ? (ip.country_code ? `${ip.city}, ${ip.country_code}` : ip.city) : (ip.country_code || 'Unknown')}</span><br/>
+                    <span style="color: var(--text-dim); font-size: 12px;">${escapeHtml(ip.city ? (ip.country_code ? `${ip.city}, ${ip.country_code}` : ip.city) : (ip.country_code || 'Unknown'))}</span><br/>
                     <div style="margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px;">
                         <div style="margin-bottom: 4px;"><span style="color: var(--text-dim);">Requests:</span> <span style="color: ${categoryColor}; font-weight: bold;">${ip.total_requests}</span></div>
                         <div style="margin-bottom: 4px;"><span style="color: var(--text-dim);">First Seen:</span> <span style="color: var(--text); font-size: 11px;">${formatTimestamp(ip.first_seen)}</span></div>
@@ -583,7 +585,7 @@ function _createIpMarker(ip, animate) {
             console.error('Error fetching IP stats:', err);
             marker.setPopupContent(`
                 <div style="padding: 12px; min-width: 200px;">
-                    <strong style="color: var(--accent);">${ip.ip}</strong>
+                    <strong style="color: var(--accent);">${safeIp}</strong>
                     <div class="text-danger fs-2xs" style="margin-top:var(--s2)">Failed to load details: ${err.message}</div>
                 </div>`);
         }

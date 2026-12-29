@@ -267,6 +267,9 @@ spec:
         - name: database
           mountPath: /app/data
         {{- end }}
+        {{- with .Values.extraVolumeMounts }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
         {{- with .Values.resources }}
         resources:
           {{- toYaml . | nindent 12 }}
@@ -328,6 +331,9 @@ spec:
         persistentVolumeClaim:
           claimName: {{ include "krawl.fullname" . }}-db
         {{- end }}
+      {{- end }}
+      {{- with .Values.extraVolumes }}
+      {{- toYaml . | nindent 6 }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

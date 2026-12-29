@@ -5,12 +5,13 @@ import re
 import sys
 from dataclasses import dataclass
 from dataclasses import field as dc_field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import requests
 import yaml
 
+from ip_utils import parse_networks
 from logger import get_app_logger
 
 # Days of history the analyzer scores.
@@ -139,6 +140,27 @@ def parse_duration(value, default: timedelta | None) -> timedelta | None:
     return amount * _DURATION_UNITS[match[2] or "d"]
 
 
+def parse_duration_strict(value: str | None) -> timedelta | None:
+    """Parse an optional duration parameter, raising ValueError when invalid.
+
+    Unlike ``parse_duration``, this is intended for request parameters: invalid
+    user input must not silently disable a filter. Zero means no limit.
+    """
+    if value is None or value == "":
+        return None
+    normalized = str(value).strip().lower()
+    if not _DURATION_RE.fullmatch(normalized):
+        raise ValueError(f"Invalid duration: {value!r}")
+    try:
+        age = parse_duration(normalized, None)
+        # The export subtracts the age from now; a cutoff before year 1 overflows.
+        if age is not None:
+            _ = datetime.now() - age
+    except OverflowError:
+        raise ValueError(f"Duration too large: {value!r}") from None
+    return age
+
+
 def format_duration(td: timedelta) -> str:
     """Inverse of parse_duration for display: the largest unit that divides exactly."""
     for unit in ("y", "w", "d", "h"):
@@ -187,6 +209,8 @@ class Config:
     server_header: str = ""
     server_headers: list[str] = _copy_default(DEFAULT_SERVER_HEADERS)
     proxy_headers: list[str] = _copy_default(DEFAULT_PROXY_HEADERS)
+    # IPs/CIDRs allowed to set proxy_headers; empty accepts them from anyone
+    trusted_proxies: list[str] = dc_field(default_factory=list)
     credential_username_fields: list[str] = _copy_default(DEFAULT_USERNAME_FIELDS)
     credential_password_fields: list[str] = _copy_default(DEFAULT_PASSWORD_FIELDS)
     links_length_range: tuple[int, int] = (5, 15)
@@ -268,6 +292,14 @@ class Config:
     vpndetection_enabled: bool = False
     vpndetection_api_key: str = ""
 
+    # Offline geolocation: read a local MMDB file instead of calling ip-api.
+    # offline_mmdb_path takes a GeoLite2-City or GeoLite2-Country layout file;
+    # offline_asn_mmdb_path optionally adds ASN and organisation from a
+    # GeoLite2-ASN layout file.
+    offline_mmdb_enabled: bool = False
+    offline_mmdb_path: str = ""
+    offline_asn_mmdb_path: str = ""
+
     # Analyzer settings
     http_risky_methods_threshold: float = 0.1
     violated_robots_threshold: float = 0.1
@@ -322,6 +354,8 @@ class Config:
 
     # Deception pages import settings
     deception_import_pages: bool = True
+    # JavaScript added to every deception page without a snippet of its own.
+    deception_custom_js: str = ""
 
     # Scheduled-task batch sizes: rows each task handles per run, the rest is
     # picked up next run. Raise when a backlog never drains; the pod's memory
@@ -479,6 +513,7 @@ class Config:
 
         credentials = data.get("credentials") or {}
         proxy_headers = server.get("proxy_headers", DEFAULT_PROXY_HEADERS)
+        trusted_proxies = server.get("trusted_proxies") or []
         server_headers = server.get("server_headers", DEFAULT_SERVER_HEADERS)
         username_fields = credentials.get("username_fields", DEFAULT_USERNAME_FIELDS)
         password_fields = credentials.get("password_fields", DEFAULT_PASSWORD_FIELDS)
@@ -486,6 +521,7 @@ class Config:
         scoring_weights = analyzer.get("scoring_weights", DEFAULT_SCORING_WEIGHTS)
         _validate_settings(
             proxy_headers=proxy_headers,
+            trusted_proxies=trusted_proxies,
             server_headers=server_headers,
             username_fields=username_fields,
             password_fields=password_fields,
@@ -512,6 +548,7 @@ class Config:
             server_header=server.get("server_header", ""),
             server_headers=list(server_headers),
             proxy_headers=list(proxy_headers),
+            trusted_proxies=list(trusted_proxies),
             credential_username_fields=list(username_fields),
             credential_password_fields=list(password_fields),
             links_length_range=(
@@ -588,6 +625,9 @@ class Config:
             map_api_key_param=map_cfg.get("api_key_param") or "api_key",
             vpndetection_enabled=bool(enrichment.get("vpndetection_enabled", False)),
             vpndetection_api_key=enrichment.get("vpndetection_api_key") or "",
+            offline_mmdb_enabled=bool(enrichment.get("offline_mmdb_enabled", False)),
+            offline_mmdb_path=str(enrichment.get("offline_mmdb_path") or ""),
+            offline_asn_mmdb_path=str(enrichment.get("offline_asn_mmdb_path") or ""),
             http_risky_methods_threshold=analyzer.get(
                 "http_risky_methods_threshold", 0.1
             ),
@@ -629,6 +669,7 @@ class Config:
             ai_timeout=ai.get("timeout", 60),
             ai_max_daily_requests=ai.get("max_daily_requests", 0),
             deception_import_pages=deception.get("import_pages", True),
+            deception_custom_js=str(deception.get("custom_js") or ""),
             custom_template_path=custom_template_path,
             banlist_export_path=banlist.get("export_path", ""),
             banlist_sources=banlist.get("sources") or None,
@@ -668,6 +709,13 @@ def _validate_settings(**settings) -> None:
     ):
         if not string_list(settings[key]) or not settings[key]:
             fail(f"{where} must be a non-empty list of strings")
+    # A typo here must not silently fall back to trusting everyone, or no one.
+    try:
+        if not string_list(settings["trusted_proxies"]):
+            raise ValueError("not a list of strings")
+        parse_networks(tuple(settings["trusted_proxies"]))
+    except ValueError as e:
+        fail(f"server.trusted_proxies must be a list of IPs or CIDRs: {e}")
     codes = settings["error_codes"]
     if not isinstance(codes, list) or not all(
         type(code) is int and 100 <= code <= 599 for code in codes
@@ -756,6 +804,7 @@ def override_config_from_env(config: Config = None):
     # Env overrides must not empty the settings from_yaml already validated.
     _validate_settings(
         proxy_headers=config.proxy_headers,
+        trusted_proxies=config.trusted_proxies,
         server_headers=config.server_headers,
         username_fields=config.credential_username_fields,
         password_fields=config.credential_password_fields,

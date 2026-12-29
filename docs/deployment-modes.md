@@ -99,7 +99,7 @@ KRAWL_MODE=scalable
 KRAWL_POSTGRES_HOST=localhost
 KRAWL_POSTGRES_PORT=5432
 KRAWL_POSTGRES_USER=krawl
-KRAWL_POSTGRES_PASSWORD=krawl
+KRAWL_POSTGRES_PASSWORD=${KRAWL_DB_PASSWORD:-krawl}
 KRAWL_POSTGRES_DATABASE=krawl
 
 KRAWL_REDIS_HOST=localhost
@@ -201,7 +201,7 @@ docker compose -f docker/docker-compose.standalone.yaml up -d
 ### Scalable
 
 > [!CAUTION]
-> The compose file below uses **default passwords** (`krawl`/`krawl`) for PostgreSQL and Redis. **Change them before deploying to production.** Update `POSTGRES_PASSWORD`, `KRAWL_POSTGRES_PASSWORD`, and optionally add a Redis password.
+> The PostgreSQL password defaults to `krawl`. **Set `KRAWL_DB_PASSWORD` in a `.env` file before the first start**, and optionally add a Redis password. On an existing database, [change it in PostgreSQL first](#changing-the-postgresql-password).
 
 `docker/docker-compose.scalable.yaml`:
 
@@ -213,7 +213,7 @@ services:
     environment:
       POSTGRES_DB: krawl
       POSTGRES_USER: krawl
-      POSTGRES_PASSWORD: krawl
+      POSTGRES_PASSWORD: ${KRAWL_DB_PASSWORD:-krawl}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -278,6 +278,34 @@ This starts three services:
 - **krawl-postgres**: PostgreSQL 16 Alpine with a persistent volume
 - **krawl-redis**: Redis 7 Alpine with a persistent volume
 - **krawl-server**: Krawl in scalable mode, waits for healthy DB/cache before starting
+
+Two optional variables, read from a `.env` file next to the compose file (or the shell):
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `KRAWL_DB_PASSWORD` | PostgreSQL password, used by both containers | `krawl` |
+| `KRAWL_DB_BIND` | Address PostgreSQL's port is published on. `0.0.0.0` opens it to your network, as releases up to 3.0.5 did | `127.0.0.1` |
+
+For a new install:
+
+```bash
+echo "KRAWL_DB_PASSWORD=$(openssl rand -hex 24)" >> .env
+```
+
+`KRAWL_DB_BIND` applies to the compose files in the repository; the short example above does not
+publish the port at all.
+
+#### Changing the PostgreSQL password
+
+PostgreSQL reads `POSTGRES_PASSWORD` only when it creates the database. Changing just the variable
+on an existing install locks Krawl out, so change the database first:
+
+```bash
+docker exec -it krawl-postgres psql -U krawl -d krawl -c '\password krawl'
+```
+
+Type the new password twice, put the same value in `.env` as `KRAWL_DB_PASSWORD`, then run
+`docker compose up -d`. Your data stays in place.
 
 ### Docker Run
 

@@ -17,6 +17,7 @@ from jinja2 import select_autoescape
 from attack_colours import attack_badge_class
 from database import DatabaseManager, get_database
 from database.core import dashboard_read
+from ip_utils import client_behind_proxies
 
 # Shared Jinja2 templates instance
 _templates = None
@@ -174,10 +175,12 @@ def _safe_url(value):
     """
     if not value:
         return ""
-    url = str(value).strip()
+    # Browsers drop tab/CR/LF inside a URL and read "\" as "/", so "/\host"
+    # and "/<tab>/host" leave the site just like "//host".
+    url = re.sub(r"[\t\r\n]", "", str(value)).strip()
     if url.lower().startswith(("http://", "https://")):
         return url
-    if url.startswith("/") and not url.startswith("//"):
+    if url.startswith("/") and url[1:2] not in ("/", "\\"):
         return url
     return ""
 
@@ -218,22 +221,32 @@ def get_client_ip_from_scope(scope) -> str:
 
     Split out from get_client_ip so the drop-ignored middleware can decide
     whether to answer a request without ever building a Request object.
+
+    With server.trusted_proxies set, proxy headers count only on connections
+    from those addresses. Without it any client can choose its own IP.
     """
     from config import get_config
 
+    config = get_config()
     raw_headers = scope.get("headers") or []
-    for header in get_config().proxy_headers:
+    client = scope.get("krawl.peer") or scope.get("client")
+    peer = client[0] if client else "0.0.0.0"  # noqa: S104 — sentinel, not a bind
+
+    found = []
+    for header in config.proxy_headers:
         key = header.lower().encode("latin-1")
-        for name, value in raw_headers:
-            if name == key and value:
-                # X-Forwarded-For can contain multiple IPs, take the first
-                return value.decode("latin-1").split(",")[0].strip()
+        values = [value.decode("latin-1") for name, value in raw_headers if name == key]
+        values = [value for value in values if value]
+        if not values:
+            continue
+        if not config.trusted_proxies:
+            # X-Forwarded-For can contain multiple IPs, take the first
+            return values[0].split(",")[0].strip()
+        found.append(",".join(values))
 
-    client = scope.get("client")
-    if client:
-        return client[0]
-
-    return "0.0.0.0"  # noqa: S104 — sentinel for unknown client, not a socket bind
+    if config.trusted_proxies:
+        return client_behind_proxies(peer, found, tuple(config.trusted_proxies))
+    return peer
 
 
 def get_client_ip(request: Request) -> str:

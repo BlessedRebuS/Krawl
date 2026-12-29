@@ -49,7 +49,7 @@
                 <td class="data data-mono cell-target">
                     <a href="#"
                        class="campaign-target-link"
-                       @click.prevent="openExpandOverlay('{{ c.rep_hash[:12] }}', 'campaign', {{ c.events }}, '{{ c.id | e }}')"
+                       @click.prevent="openExpandOverlay({{ c.rep_hash[:12] | tojson | forceescape }}, 'campaign', {{ c.events }}, {{ c.id | tojson | forceescape }})"
                        title="{{ target | e }}&#10;Campaign {{ c.rep_hash }}">{{ target | e }}</a>
                 </td>
                 <td class="col-optional">

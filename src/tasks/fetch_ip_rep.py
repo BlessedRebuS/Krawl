@@ -49,7 +49,12 @@ def main():
     app_logger = get_app_logger()
 
     # Only get IPs that haven't been enriched yet
-    unenriched_ips = db_manager.ip_stats.get_unenriched_ips(limit=50)
+    config = get_config()
+    # Offline lookups can succeed without coordinates, so a stored country or
+    # ASN counts as enriched and the IP is not looked up again every run.
+    unenriched_ips = db_manager.ip_stats.get_unenriched_ips(
+        limit=50, country_only_ok=config.offline_mmdb_enabled
+    )
     app_logger.info(
         f"{len(unenriched_ips)} IP's need to be have reputation enrichment."
     )
@@ -132,7 +137,6 @@ def main():
         except Exception as e:
             app_logger.error(f"Error processing IP {ip}: {e}")
 
-    config = get_config()
     if config.vpndetection_enabled:
         try:
             check_vpn_flags(db_manager, app_logger, config)

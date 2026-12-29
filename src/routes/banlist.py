@@ -3,14 +3,15 @@ import asyncio
 from fastapi import Request, Response
 from fastapi.responses import PlainTextResponse
 
+from config import parse_duration_strict
 from ip_utils import is_valid_public_ip
 
 
 async def public_banlist_handler(request: Request):
     """Public banlist endpoint.
 
-    Supports ?categories= and ?fwtype= parameters (same as the
-    main /api/export-ips endpoint). Does NOT support merge_banlists
+    Supports ?categories=, ?fwtype=, and ?max_last_seen_age= parameters
+    (same as the main /api/export-ips endpoint). Does NOT support merge_banlists
     to avoid recursive fetching when this URL is used as a source.
     """
     config = request.app.state.config
@@ -25,6 +26,12 @@ async def public_banlist_handler(request: Request):
 
     categories_str = request.query_params.get("categories")
     fwtype_str = request.query_params.get("fwtype", "raw")
+    try:
+        inactivity_age = parse_duration_strict(
+            request.query_params.get("max_last_seen_age")
+        )
+    except ValueError as exc:
+        return PlainTextResponse(content=str(exc), status_code=400)
 
     valid = {"attacker", "bad_crawler", "regular_user", "good_crawler", "timed_out"}
     if categories_str:
@@ -38,7 +45,9 @@ async def public_banlist_handler(request: Request):
 
     real_cats = [c for c in cat_list if c != "timed_out"]
     if real_cats:
-        ips = await asyncio.to_thread(db.ip_stats.get_ips_for_export, real_cats)
+        ips = await asyncio.to_thread(
+            db.ip_stats.get_ips_for_export, real_cats, inactivity_age
+        )
         ip_set.update(ips)
 
     if "timed_out" in cat_list:

@@ -7,7 +7,7 @@
         {% for band in ['critical', 'high', 'medium', 'low'] %}
         {% set on = band in severities %}
         <button type="button" class="facet-chip{% if on %} active{% endif %}" aria-pressed="{{ 'true' if on else 'false' }}"
-                onclick="toggleAttacksSeverity('{{ band }}')"
+                onclick="toggleAttacksSeverity({{ band | tojson | forceescape }})"
                 title="{{ facets.severities[band] | num }} {{ band }} detections in the period">
             <span class="sev-dot sev-fg-{{ band }}" aria-hidden="true"></span>{{ band | capitalize }}
             <span class="facet-count">{{ facets.severities[band] | num }}</span>
@@ -135,7 +135,7 @@
             <td class="rank">{{ loop.index + (pagination.page - 1) * pagination.page_size }}</td>
             {% if not ip_filter %}
             <td class="ip-clickable">
-                <a class="ip-link" href="#ip-insight/{{ attack.ip | e }}" title="Open in IP Insight" @click.prevent="openIpInsight('{{ attack.ip | e }}')">{{ attack.ip | e }}</a>
+                <a class="ip-link" href="#ip-insight/{{ attack.ip | e }}" title="Open in IP Insight" @click.prevent="openIpInsight({{ attack.ip | tojson | forceescape }})">{{ attack.ip | e }}</a>
             </td>
             {% endif %}
             <td>
@@ -166,12 +166,12 @@
                 {% if attack.cluster_hash %}
                 <a href="#"
                    class="data-link"
-                   @click.prevent="openExpandOverlay('{{ attack.cluster_hash }}', 'campaign', '', '{{ attack.cluster_id | e }}')"
+                   @click.prevent="openExpandOverlay({{ attack.cluster_hash | tojson | forceescape }}, 'campaign', '', {{ attack.cluster_id | tojson | forceescape }})"
                    title="Campaign events ({{ attack.cluster_hash | e }})">{{ attack.cluster_hash | e }}</a>
                 {% elif attack.tlsh_hash %}
                 <a href="#"
                    class="data-link"
-                   @click.prevent="openExpandOverlay('{{ attack.tlsh_hash[:12] }}', 'similar', '', '{{ attack.tlsh_hash | e }}')"
+                   @click.prevent="openExpandOverlay({{ attack.tlsh_hash[:12] | tojson | forceescape }}, 'similar', '', {{ attack.tlsh_hash | tojson | forceescape }})"
                    title="{{ attack.tlsh_hash | e }}">{{ attack.tlsh_hash[:12] }}</a>
                 {% endif %}
             </td>
@@ -185,7 +185,7 @@
                     <span class="view-btn-tooltip">View Request</span>
                 </button>
                 {% endif %}
-                <button class="inspect-btn" @click="openIpInsight('{{ attack.ip | e }}')" title="Inspect IP" aria-label="Inspect {{ attack.ip | e }} in IP Insight">
+                <button class="inspect-btn" @click="openIpInsight({{ attack.ip | tojson | forceescape }})" title="Inspect IP" aria-label="Inspect {{ attack.ip | e }} in IP Insight">
                     <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
                 </button>
                 </div>

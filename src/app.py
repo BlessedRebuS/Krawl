@@ -16,6 +16,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from config import get_config
 from dashboard_cache import initialize_cache
@@ -151,6 +152,13 @@ async def lifespan(app: FastAPI):
         else:
             app_logger.warning("Server public IP could not be determined")
 
+    if not config.trusted_proxies:
+        app_logger.warning(
+            "server.trusted_proxies is not set: any client can choose the IP it is "
+            "logged and banned under by sending a proxy header. See "
+            "docs/reverse-proxy.md"
+        )
+
     # Log AI configuration status
     from generative_ai import (
         get_model,
@@ -248,13 +256,13 @@ async def lifespan(app: FastAPI):
         )
 
     banner = f"""
-
 ============================================================
 DASHBOARD AVAILABLE AT
 {config.dashboard_secret_path}{password_line}
-============================================================
-    """
-    app_logger.info(banner)
+============================================================"""
+    # One record per line: the formatter escapes newlines inside a message.
+    for line in banner.strip().splitlines():
+        app_logger.info(line)
     app_logger.info(f"Running in {config.mode} mode")
     app_logger.info(f"Starting deception server on port {config.port}...")
     if config.canary_token_url:
@@ -309,9 +317,27 @@ DASHBOARD AVAILABLE AT
     app_logger.info("Server shutting down...")
 
 
+def keep_real_peer() -> None:
+    """Note who really connected, before uvicorn replaces a loopback peer.
+
+    uvicorn believes X-Forwarded-For from 127.0.0.1 and overwrites
+    scope["client"] with it. A proxy on this host that does not set that header
+    passes on whatever the visitor sent, so the address there may be forged.
+    """
+    original = ProxyHeadersMiddleware.__call__
+
+    async def call(self, scope, receive, send):
+        scope["krawl.peer"] = scope.get("client")
+        return await original(self, scope, receive, send)
+
+    ProxyHeadersMiddleware.__call__ = call
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     config = get_config()
+    if config.trusted_proxies:
+        keep_real_peer()
     secret = config.dashboard_secret_path.lstrip("/")
     dashboard_prefix = f"/{secret}"
 

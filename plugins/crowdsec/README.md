@@ -27,8 +27,8 @@ list lets CrowdSec decide how to apply the ban.
 KRAWL_URL="https://your-krawl-instance/your-dashboard-path"
 OUT="$(mktemp /tmp/krawl_crowdsec.XXXXXX.json)"
 trap 'rm -f "${OUT}"' EXIT
-curl -fsS "${KRAWL_URL}/api/export-ips?categories=attacker&fwtype=crowdsec" -o "${OUT}"
-[ -s "${OUT}" ] || { echo "nothing to import"; exit 1; }
+curl -fsS "${KRAWL_URL}/api/export-ips?categories=attacker&fwtype=crowdsec&max_last_seen_age=30d" -o "${OUT}" || exit 1
+[ -s "${OUT}" ] || { echo "nothing to import"; exit 0; }
 cscli decisions import -i "${OUT}" --format json
 ```
 
@@ -48,7 +48,13 @@ flag makes that explicit when a temp file has an unexpected name.
 Decisions carry the duration Krawl emits (4h by default, `CROWDSEC_BAN_DURATION`
 in `src/firewall/__init__.py`). Importing a decision that already exists
 refreshes it, so a 30-minute sync keeps the bans alive without piling up
-duplicates, and an attacker that stops appearing expires on its own.
+duplicates.
+
+Krawl keeps an IP's category after the IP goes quiet, so without a limit every
+attacker it has ever seen is re-imported on each sync and never expires.
+`max_last_seen_age=30d` leaves out IPs not seen in the last 30 days; their
+decisions then run out within 4 hours. Manual bans in Krawl are always
+exported. Remove the parameter to export every categorized IP.
 
 ## Notes
 
@@ -56,6 +62,8 @@ duplicates, and an attacker that stops appearing expires on its own.
   decision rather than creating duplicates.
 - If Krawl is unreachable the script exits non-zero and leaves CrowdSec's
   existing decisions alone, so a failed sync does not unban anyone.
+- An empty export (no IP matched) is not an error: the script exits 0 and
+  imports nothing.
 - `categories` accepts the same values as the other exporters (`attacker`,
   `bad_crawler`, and so on); importing `regular_user` here would ban your
   legitimate traffic.

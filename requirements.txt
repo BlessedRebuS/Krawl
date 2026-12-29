@@ -12,6 +12,9 @@ APScheduler>=3.11.2
 
 requests>=2.32.5
 
+# Offline geolocation from local MMDB files
+maxminddb>=2.6.0
+
 # Async HTTP client
 aiohttp>=3.9.0
 

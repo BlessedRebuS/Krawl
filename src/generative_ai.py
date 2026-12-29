@@ -12,6 +12,7 @@ import os
 import re
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 import aiohttp
 
@@ -52,6 +53,25 @@ async def close_aiohttp_session() -> None:
     if _aiohttp_session is not None and not _aiohttp_session.closed:
         await _aiohttp_session.close()
         _aiohttp_session = None
+
+
+class StoredPage(NamedTuple):
+    """A page from the generated_pages table."""
+
+    content: str
+    allow_scripts: bool
+    custom_js: str
+
+
+class GeneratedReply(NamedTuple):
+    """What generate_html_for_path answers with."""
+
+    content: str
+    content_type: str
+    status_code: int
+    was_cached: bool  # served from the database rather than freshly generated
+    allow_scripts: bool = False
+    custom_js: str = ""
 
 
 def import_deception_pages_from_directory() -> int:
@@ -130,7 +150,9 @@ def import_deception_pages_from_directory() -> int:
                     )
                     continue
 
-                if save_generated_page_to_db(url_path, html_content):
+                if save_generated_page_to_db(
+                    url_path, html_content, allow_scripts=True
+                ):
                     imported_count += 1
                     logger.debug(f"Imported deception page: {url_path}")
 
@@ -242,14 +264,14 @@ def has_generated_page_in_db(path: str) -> bool:
         return False
 
 
-def get_generated_page_from_db(path: str) -> str | None:
+def get_generated_page_from_db(path: str) -> StoredPage | None:
     """Retrieve a cached generated page from database.
 
     Args:
         path: Request path
 
     Returns:
-        HTML content (decoded from base64) or None if not found
+        The page (content decoded from base64), or None if missing or empty
     """
     path = normalize_path(path)
     try:
@@ -275,7 +297,10 @@ def get_generated_page_from_db(path: str) -> str | None:
                 logger.debug(
                     f"Retrieved generated page from DB for path: {path} (accesses: {page.access_count})"
                 )
-                return html_content
+                if html_content:
+                    return StoredPage(
+                        html_content, bool(page.allow_scripts), page.custom_js or ""
+                    )
 
             return None
         finally:
@@ -285,12 +310,15 @@ def get_generated_page_from_db(path: str) -> str | None:
         return None
 
 
-def save_generated_page_to_db(path: str, html_content: str) -> bool:
+def save_generated_page_to_db(
+    path: str, html_content: str, allow_scripts: bool = False
+) -> bool:
     """Save a generated page to database with base64 encoding.
 
     Args:
         path: Request path
         html_content: HTML content to store
+        allow_scripts: Let the page's own scripts run; never for AI output
 
     Returns:
         True if saved successfully, False otherwise
@@ -315,6 +343,7 @@ def save_generated_page_to_db(path: str, html_content: str) -> bool:
             if existing_page:
                 # Update existing entry
                 existing_page.html_content_b64 = html_b64
+                existing_page.allow_scripts = allow_scripts
                 existing_page.last_accessed = datetime.now()
                 logger.debug(f"Updated generated page in DB for path: {path}")
             else:
@@ -325,6 +354,7 @@ def save_generated_page_to_db(path: str, html_content: str) -> bool:
                     created_at=datetime.now(),
                     last_accessed=datetime.now(),
                     access_count=0,
+                    allow_scripts=allow_scripts,
                 )
                 session.add(new_page)
                 logger.debug(f"Saved new generated page to DB for path: {path}")
@@ -534,9 +564,7 @@ def content_type_for_path(path: str) -> str:
     return _CONTENT_TYPES.get(ext, "text/html")
 
 
-async def generate_html_for_path(
-    path: str, query: str = ""
-) -> tuple[str, str, int, bool]:
+async def generate_html_for_path(path: str, query: str = "") -> GeneratedReply:
     """Generate HTML response for a given path using AI asynchronously.
 
     Checks the database cache first. If found, returns cached page regardless of AI enabled status.
@@ -548,21 +576,27 @@ async def generate_html_for_path(
         query: Query string (e.g., "param=value")
 
     Returns:
-        Tuple of (html_content, content_type, status_code, was_cached)
-        where was_cached is True if served from database cache, False if freshly generated
+        A GeneratedReply
     """
     path = normalize_path(path)
     # ALWAYS check database cache first - serve cached pages even if AI is disabled
     # Case variants (/.ENV vs /.env) reuse the existing page instead of
     # generating a second, contradictory one.
-    cached_html = get_generated_page_from_db(path) or (
+    cached = get_generated_page_from_db(path) or (
         path != path.lower() and get_generated_page_from_db(path.lower())
     )
-    if cached_html:
+    if cached:
         logger.debug(
             f"[DB CACHE HIT] Retrieved cached AI-generated page for path: {path}"
         )
-        return (cached_html, content_type_for_path(path), 200, True)
+        return GeneratedReply(
+            cached.content,
+            content_type_for_path(path),
+            200,
+            True,
+            cached.allow_scripts,
+            cached.custom_js,
+        )
 
     # No cached page - check if we can generate new ones
     if not is_ai_enabled():
@@ -581,7 +615,7 @@ async def generate_html_for_path(
         logger.warning(
             "OpenRouter API key not set in config or OPENROUTER_API_KEY env var, AI generation disabled"
         )
-        return (
+        return GeneratedReply(
             "<html><body><h1>404 Not Found</h1></body></html>",
             "text/html",
             404,
@@ -678,7 +712,7 @@ async def generate_html_for_path(
         if save_generated_page_to_db(path, html_content):
             logger.debug(f"[DB CACHE SAVE] Saved generated page for path: {path}")
 
-        return (html_content, content_type, 200, False)
+        return GeneratedReply(html_content, content_type, 200, False)
 
     except RuntimeError as err:
         logger.error(f"AI generation failed for path {path}: {err}")

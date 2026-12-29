@@ -230,7 +230,9 @@ volumes:
 **Scalable**: with PostgreSQL and Redis:
 
 > [!CAUTION]
-> The example below uses **default passwords** (`krawl`/`krawl`). **Change them before deploying to production.**
+> The PostgreSQL password defaults to `krawl`. **Set your own before the first start**, next to the compose file:
+> `echo "KRAWL_DB_PASSWORD=$(openssl rand -hex 24)" >> .env`.
+> On an existing database, [change it in PostgreSQL first](docs/deployment-modes.md#changing-the-postgresql-password).
 
 ```yaml
 services:
@@ -239,7 +241,7 @@ services:
     environment:
       POSTGRES_DB: krawl
       POSTGRES_USER: krawl
-      POSTGRES_PASSWORD: krawl
+      POSTGRES_PASSWORD: ${KRAWL_DB_PASSWORD:-krawl}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -271,7 +273,7 @@ services:
       - KRAWL_POSTGRES_HOST=postgres
       - KRAWL_POSTGRES_PORT=5432
       - KRAWL_POSTGRES_USER=krawl
-      - KRAWL_POSTGRES_PASSWORD=krawl
+      - KRAWL_POSTGRES_PASSWORD=${KRAWL_DB_PASSWORD:-krawl}
       - KRAWL_POSTGRES_DATABASE=krawl
       - KRAWL_REDIS_HOST=redis
       - KRAWL_REDIS_PORT=6379
@@ -305,7 +307,7 @@ For more details on both modes, see [Deployment Modes](docs/deployment-modes.md)
 The Helm chart **defaults to scalable mode** with bundled PostgreSQL and Redis:
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.1 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 \
   -n krawl-system --create-namespace \
   --set postgres.password=your-password \
   --set redis.password=your-redis-password \

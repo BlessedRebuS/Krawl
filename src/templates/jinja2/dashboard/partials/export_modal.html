@@ -77,6 +77,21 @@
                 </div>
             </div>
 
+            {# max_last_seen_age: drop auto-categorized IPs gone quiet #}
+            <div class="auth-modal-input-group">
+                <label class="export-group-label" for="export-max-age">Last seen within</label>
+                <select id="export-max-age" class="select" x-model="exportModal.maxLastSeenAge">
+                    <option value="">No limit</option>
+                    <option value="24h">24 hours</option>
+                    <option value="7d">7 days</option>
+                    <option value="30d">30 days</option>
+                    <option value="90d">90 days</option>
+                    <option value="6m">6 months</option>
+                    <option value="1y">1 year</option>
+                </select>
+                <p class="export-hint">Leaves out IPs not seen in this window. Manual bans and manual categories are always kept; timed-out IPs and merged banlists are not filtered.</p>
+            </div>
+
             {# Merge external banlists checkbox #}
             <div class="auth-modal-input-group">
                 <label class="export-group-label">External banlists</label>

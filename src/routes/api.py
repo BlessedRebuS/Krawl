@@ -25,14 +25,16 @@ from pydantic import BaseModel, validator
 
 from attack_colours import colour_map
 from auth_store import (
+    add_failure,
     clear_attempts,
     create_session,
     destroy_session,
     get_attempts,
     is_valid_session,
+    recent_failures,
     save_attempts,
 )
-from config import get_config
+from config import get_config, parse_duration_strict
 from dashboard_cache import (
     get_cached_table,
     invalidate_table_cache,
@@ -45,13 +47,20 @@ from database.text_filters import (
 )
 from dependencies import get_client_ip, get_db, rule_label
 from detection import get_detection
+from ip_utils import is_plain_ip
 from logger import get_app_logger
+from page_scripts import MAX_CUSTOM_JS_LENGTH
 from period import period_query, resolve_period
 
 # Sessions and bruteforce counters live in auth_store: Redis in scalable mode
 # so they are shared by every replica, a local dict in standalone.
 _AUTH_MAX_ATTEMPTS = 5
 _AUTH_BASE_LOCKOUT = 30  # seconds, doubles on each lockout
+# The lockout is per IP, so guesses from many IPs only meet this: past
+# _AUTH_FREE_FAILURES wrong passwords from anyone, every login waits. It delays
+# and never refuses, or an attacker could keep the admin out.
+_AUTH_FREE_FAILURES = 20
+_AUTH_MAX_DELAY = 3.0  # seconds
 
 router = APIRouter()
 
@@ -136,6 +145,12 @@ def require_auth(token: str | None = Depends(_cookie_scheme)) -> None:
 async def authenticate(request: Request, body: AuthRequest):
     ip = get_client_ip(request)
 
+    # Before every check: a quick answer would tell a right password apart, and
+    # requests waiting here together must still meet the lockout one by one.
+    delay = min(_AUTH_MAX_DELAY, 0.25 * (recent_failures() - _AUTH_FREE_FAILURES))
+    if delay > 0:
+        await asyncio.sleep(delay)
+
     # Check if IP is currently locked out
     record = get_attempts(ip)
     if record and record["locked_until"] > time.time():
@@ -175,6 +190,7 @@ async def authenticate(request: Request, body: AuthRequest):
 
     # Failed attempt — track and possibly lock out
     get_app_logger().warning(f"[AUTH] Failed login attempt from {ip}")
+    add_failure()
     if not record:
         record = {"attempts": 0, "locked_until": 0, "lockouts": 0}
     record["attempts"] += 1
@@ -243,6 +259,13 @@ async def ban_override(request: Request, body: BanOverrideRequest):
         )
 
     if body.action == "ban":
+        # force_ban creates the row, so only a real address may get that far.
+        # unban and reset stay open to clear bad rows stored earlier.
+        body.ip = body.ip.strip()
+        if not is_plain_ip(body.ip):
+            return JSONResponse(
+                content={"error": "Invalid IP address"}, status_code=400
+            )
         success = await asyncio.to_thread(db.ip_stats.force_ban, body.ip)
     else:
         success = await asyncio.to_thread(
@@ -1199,6 +1222,15 @@ async def export_ips(
     fwtype: str = Query("raw"),
     merge_banlists: bool = Query(False),
     exclude_cdn: str = Query(""),
+    max_last_seen_age: str | None = Query(
+        None,
+        description=(
+            "Exclude automatically categorized IPs not seen within this duration"
+            " (e.g. 12h, 30d, 2w, 6m, 1y; a bare number is days, 0 is no limit)."
+            " Manual bans and manually assigned categories are exempt; timed_out"
+            " and merged upstream banlists are not filtered."
+        ),
+    ),
 ):
     valid_categories = {
         "attacker",
@@ -1210,6 +1242,11 @@ async def export_ips(
     cat_list = [c.strip() for c in categories.split(",") if c.strip()]
     if not cat_list or not all(c in valid_categories for c in cat_list):
         return JSONResponse(content={"error": "Invalid categories"}, status_code=400)
+
+    try:
+        inactivity_age = parse_duration_strict(max_last_seen_age)
+    except ValueError as exc:
+        return JSONResponse(content={"error": str(exc)}, status_code=400)
 
     from firewall import FORMATS, format_banlist
 
@@ -1227,7 +1264,9 @@ async def export_ips(
         ip_set: set[str] = set()
         if real_cats:
             ip_set.update(
-                await asyncio.to_thread(db.ip_stats.get_ips_for_export, real_cats)
+                await asyncio.to_thread(
+                    db.ip_stats.get_ips_for_export, real_cats, inactivity_age
+                )
             )
         if "timed_out" in cat_list:
             ip_set.update(
@@ -1548,6 +1587,7 @@ async def upload_generated_page(request: Request, body: UploadPageRequest):
         )
         if existing:
             existing.html_content_b64 = html_b64
+            existing.allow_scripts = True  # the operator's own page
             existing.last_accessed = datetime.now()
             get_app_logger().info(f"[DECEPTION] Updated uploaded page: {path}")
         else:
@@ -1557,6 +1597,7 @@ async def upload_generated_page(request: Request, body: UploadPageRequest):
                 created_at=datetime.now(),
                 last_accessed=datetime.now(),
                 access_count=0,
+                allow_scripts=True,
             )
             session.add(page)
             get_app_logger().info(f"[DECEPTION] Uploaded new custom page: {path}")
@@ -1570,6 +1611,46 @@ async def upload_generated_page(request: Request, body: UploadPageRequest):
         return JSONResponse(content={"error": "Internal server error"}, status_code=500)
     finally:
         db.close_session()
+
+
+class PageScriptsRequest(BaseModel):
+    path: str
+    custom_js: str = ""
+    allow_scripts: bool = False
+
+
+@router.get("/api/generated-page-scripts", dependencies=[Depends(require_auth)])
+async def get_page_scripts(path: str):
+    """The JavaScript settings of one deception page."""
+    scripts = await asyncio.to_thread(get_db().generated_pages.get_scripts, path)
+    if scripts is None:
+        return JSONResponse(content={"error": "Page not found"}, status_code=404)
+    return JSONResponse(content=scripts)
+
+
+@router.post("/api/generated-page-scripts", dependencies=[Depends(require_auth)])
+async def set_page_scripts(body: PageScriptsRequest):
+    """Set the custom JavaScript of one deception page, and whether the scripts
+    inside the page itself run."""
+    if len(body.custom_js) > MAX_CUSTOM_JS_LENGTH:
+        return JSONResponse(
+            content={"error": f"Use at most {MAX_CUSTOM_JS_LENGTH} characters"},
+            status_code=400,
+        )
+    try:
+        found = await asyncio.to_thread(
+            get_db().generated_pages.set_scripts,
+            body.path,
+            body.custom_js.strip(),
+            body.allow_scripts,
+        )
+    except Exception as e:
+        get_app_logger().error(f"[DECEPTION] Saving page scripts failed: {e}")
+        return JSONResponse(content={"error": "Internal server error"}, status_code=500)
+    if not found:
+        return JSONResponse(content={"error": "Page not found"}, status_code=404)
+    get_app_logger().info(f"[DECEPTION] Updated the scripts of {body.path}")
+    return JSONResponse(content={"ok": True})
 
 
 class UploadRuleRequest(BaseModel):
@@ -1668,6 +1749,7 @@ async def upload_generated_pages_bulk(request: Request, body: UploadBulkPagesReq
                 )
                 if existing:
                     existing.html_content_b64 = html_b64
+                    existing.allow_scripts = True
                     existing.last_accessed = datetime.now()
                 else:
                     page = GeneratedPage(
@@ -1676,6 +1758,7 @@ async def upload_generated_pages_bulk(request: Request, body: UploadBulkPagesReq
                         created_at=datetime.now(),
                         last_accessed=datetime.now(),
                         access_count=0,
+                        allow_scripts=True,
                     )
                     session.add(page)
 
@@ -2176,6 +2259,9 @@ _FIELD_SECTIONS = {
     "ban_duration_seconds": "crawl",
     "vpndetection_enabled": "enrichment",
     "vpndetection_api_key": "enrichment",
+    "offline_mmdb_enabled": "enrichment",
+    "offline_mmdb_path": "enrichment",
+    "offline_asn_mmdb_path": "enrichment",
 }
 
 
