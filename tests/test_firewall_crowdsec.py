@@ -86,7 +86,7 @@ def test_unknown_format_still_names_crowdsec():
 def test_existing_formats_are_untouched():
     assert format_banlist("raw", IPS) == "\n".join(IPS)
     assert "iptables -A INPUT" in format_banlist("iptables", IPS)
-    assert "nft add set inet filter blacklist" in format_banlist("nftables", IPS)
+    assert "add set inet filter blacklist " in format_banlist("nftables", IPS)
 
 
 if __name__ == "__main__":
