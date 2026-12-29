@@ -49,6 +49,7 @@ from dependencies import get_client_ip, get_db, rule_label
 from detection import get_detection
 from ip_utils import is_plain_ip
 from logger import get_app_logger
+from page_scripts import MAX_CUSTOM_JS_LENGTH
 from period import period_query, resolve_period
 
 # Sessions and bruteforce counters live in auth_store: Redis in scalable mode
@@ -1610,6 +1611,46 @@ async def upload_generated_page(request: Request, body: UploadPageRequest):
         return JSONResponse(content={"error": "Internal server error"}, status_code=500)
     finally:
         db.close_session()
+
+
+class PageScriptsRequest(BaseModel):
+    path: str
+    custom_js: str = ""
+    allow_scripts: bool = False
+
+
+@router.get("/api/generated-page-scripts", dependencies=[Depends(require_auth)])
+async def get_page_scripts(path: str):
+    """The JavaScript settings of one deception page."""
+    scripts = await asyncio.to_thread(get_db().generated_pages.get_scripts, path)
+    if scripts is None:
+        return JSONResponse(content={"error": "Page not found"}, status_code=404)
+    return JSONResponse(content=scripts)
+
+
+@router.post("/api/generated-page-scripts", dependencies=[Depends(require_auth)])
+async def set_page_scripts(body: PageScriptsRequest):
+    """Set the custom JavaScript of one deception page, and whether the scripts
+    inside the page itself run."""
+    if len(body.custom_js) > MAX_CUSTOM_JS_LENGTH:
+        return JSONResponse(
+            content={"error": f"Use at most {MAX_CUSTOM_JS_LENGTH} characters"},
+            status_code=400,
+        )
+    try:
+        found = await asyncio.to_thread(
+            get_db().generated_pages.set_scripts,
+            body.path,
+            body.custom_js.strip(),
+            body.allow_scripts,
+        )
+    except Exception as e:
+        get_app_logger().error(f"[DECEPTION] Saving page scripts failed: {e}")
+        return JSONResponse(content={"error": "Internal server error"}, status_code=500)
+    if not found:
+        return JSONResponse(content={"error": "Page not found"}, status_code=404)
+    get_app_logger().info(f"[DECEPTION] Updated the scripts of {body.path}")
+    return JSONResponse(content={"ok": True})
 
 
 class UploadRuleRequest(BaseModel):

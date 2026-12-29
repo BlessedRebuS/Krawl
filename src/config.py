@@ -354,6 +354,8 @@ class Config:
 
     # Deception pages import settings
     deception_import_pages: bool = True
+    # JavaScript added to every deception page without a snippet of its own.
+    deception_custom_js: str = ""
 
     # Scheduled-task batch sizes: rows each task handles per run, the rest is
     # picked up next run. Raise when a backlog never drains; the pod's memory
@@ -667,6 +669,7 @@ class Config:
             ai_timeout=ai.get("timeout", 60),
             ai_max_daily_requests=ai.get("max_daily_requests", 0),
             deception_import_pages=deception.get("import_pages", True),
+            deception_custom_js=str(deception.get("custom_js") or ""),
             custom_template_path=custom_template_path,
             banlist_export_path=banlist.get("export_path", ""),
             banlist_sources=banlist.get("sources") or None,

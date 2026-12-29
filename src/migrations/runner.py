@@ -69,8 +69,9 @@ COLUMNS = [
     # VPNDetection enrichment: when it answered for the IP; NULL = not asked.
     ("ip_stats", "vpn_checked", "TIMESTAMP"),
     # Deception page scripts. Older rows do not say who wrote the page, so
-    # their own scripts stay blocked until the operator uploads them again.
+    # their own scripts stay blocked until the operator allows them.
     ("generated_pages", "allow_scripts", "BOOLEAN NOT NULL DEFAULT false"),
+    ("generated_pages", "custom_js", "TEXT"),
 ]
 
 # (index name, table, column) — created if the index is missing.

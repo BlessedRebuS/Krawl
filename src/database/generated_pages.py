@@ -93,6 +93,7 @@ class GeneratedPageRepo:
                             row.last_accessed.isoformat() if row.last_accessed else None
                         ),
                         "access_count": row.access_count,
+                        "runs_scripts": bool(row.allow_scripts or row.custom_js),
                     }
                     for row in results
                 ],
@@ -104,6 +105,36 @@ class GeneratedPageRepo:
                 "generated_pages": [],
                 "pagination": pagination(page, page_size, 0),
             }
+        finally:
+            self._db.close_session()
+
+    def get_scripts(self, path: str) -> dict[str, Any] | None:
+        """The page's script settings, or None when there is no such page."""
+        try:
+            row = self._db.session.get(GeneratedPage, path)
+            if row is None:
+                return None
+            return {
+                "custom_js": row.custom_js or "",
+                "allow_scripts": bool(row.allow_scripts),
+            }
+        finally:
+            self._db.close_session()
+
+    def set_scripts(self, path: str, custom_js: str, allow_scripts: bool) -> bool:
+        """Store the page's script settings. False when there is no such page."""
+        session = self._db.session
+        try:
+            row = session.get(GeneratedPage, path)
+            if row is None:
+                return False
+            row.custom_js = custom_js or None
+            row.allow_scripts = allow_scripts
+            session.commit()
+            return True
+        except Exception:
+            session.rollback()
+            raise
         finally:
             self._db.close_session()
 

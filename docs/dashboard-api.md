@@ -114,6 +114,8 @@ See [Krawl Banlist](https://github.com/BlessedRebuS/Krawl/blob/main/README.md#kr
 | `POST` | 🔒 `/api/download-generated-pages-zip` | Download a selection as a zip |
 | `POST` | 🔒 `/api/upload-generated-page` | Upload one deception page |
 | `POST` | 🔒 `/api/upload-generated-pages-bulk` | Upload a zip of deception pages |
+| `GET` | 🔒 `/api/generated-page-scripts` | JavaScript settings of one page |
+| `POST` | 🔒 `/api/generated-page-scripts` | Set a page's custom JavaScript |
 | `POST` | 🔒 `/api/delete-generated-pages` | Delete deception pages |
 
 See [Deception Pages](deception_pages.md) for the bulk workflows.

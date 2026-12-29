@@ -60,6 +60,7 @@ class StoredPage(NamedTuple):
 
     content: str
     allow_scripts: bool
+    custom_js: str
 
 
 class GeneratedReply(NamedTuple):
@@ -70,6 +71,7 @@ class GeneratedReply(NamedTuple):
     status_code: int
     was_cached: bool  # served from the database rather than freshly generated
     allow_scripts: bool = False
+    custom_js: str = ""
 
 
 def import_deception_pages_from_directory() -> int:
@@ -296,7 +298,9 @@ def get_generated_page_from_db(path: str) -> StoredPage | None:
                     f"Retrieved generated page from DB for path: {path} (accesses: {page.access_count})"
                 )
                 if html_content:
-                    return StoredPage(html_content, bool(page.allow_scripts))
+                    return StoredPage(
+                        html_content, bool(page.allow_scripts), page.custom_js or ""
+                    )
 
             return None
         finally:
@@ -591,6 +595,7 @@ async def generate_html_for_path(path: str, query: str = "") -> GeneratedReply:
             200,
             True,
             cached.allow_scripts,
+            cached.custom_js,
         )
 
     # No cached page - check if we can generate new ones

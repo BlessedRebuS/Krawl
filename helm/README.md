@@ -15,7 +15,7 @@ A Helm chart for deploying the Krawl honeypot application on Kubernetes.
 
 ```bash
 helm install krawl oci://ghcr.io/blessedrebus/krawl-chart \
-  --version 3.0.6 \
+  --version 3.1.0 \
   --namespace krawl-system \
   --create-namespace \
   -f values.yaml  # optional
@@ -540,6 +540,7 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `config.deception.import_pages` | Auto-import HTML deception pages from `src/templates/deception/` at startup | `true` |
+| `config.deception.custom_js` | Your own JavaScript, without `<script>` tags, added to every deception and trap page (never to the dashboard) | `""` |
 | `customTemplate.enabled` | Mount a custom honeypot page template at `/etc/krawl/templates/custom_page.html` | `false` |
 | `customTemplate.content` | Inline HTML for that template | Example page |
 
@@ -607,7 +608,7 @@ kubectl get secret krawl-server -n krawl-system \
 ### Scalable with bundled PostgreSQL and Redis (default)
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.6 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 \
   --set replicaCount=3 \
   --set postgres.password=your-password \
   --set redis.password=your-redis-password \
@@ -617,7 +618,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.6 \
 ### Scalable with external PostgreSQL and Redis
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.6 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 \
   --set replicaCount=3 \
   --set postgres.enabled=false \
   --set postgres.host=your-postgres-host \
@@ -631,7 +632,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.6 \
 ### Standalone with custom settings
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.6 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 \
   --set mode=standalone \
   --set postgres.enabled=false \
   --set redis.enabled=false \
@@ -653,7 +654,7 @@ helm upgrade krawl ./helm \
 ## Upgrading
 
 ```bash
-helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.6 -f values.yaml
+helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 -f values.yaml
 ```
 
 ### PostgreSQL password

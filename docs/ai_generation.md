@@ -213,7 +213,8 @@ Variables available:
 
 An attacker can steer the model through the request path and query, so scripts
 the AI writes never run in a browser: the page is sent with a
-`Content-Security-Policy` that blocks them.
+`Content-Security-Policy` that blocks them. To run your own code on these pages,
+see [Custom JavaScript](deception_pages.md#custom-javascript).
 
 ## Dashboard Integration
 

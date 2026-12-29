@@ -480,6 +480,8 @@ class GeneratedPage(Base):
     allow_scripts: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # The operator's snippet for this page; empty = the deception.custom_js default.
+    custom_js: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     def __repr__(self) -> str:
         return f"<GeneratedPage(path='{self.path}', accesses={self.access_count})>"

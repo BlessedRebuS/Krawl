@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 from jinja2 import nodes
 
+from config import get_config
 from dependencies import _safe_url, get_templates
 from ip_utils import is_ignored_ip
 
@@ -187,6 +188,7 @@ def test_generated_pages_cannot_run_scripts(monkeypatch, content_type):
         is_suspicious_user_agent=lambda _: False, record_access=lambda **_: 1
     )
     state = SimpleNamespace(config=None, tracker=tracker)
+    get_config().deception_custom_js = ""
     scope = {
         "type": "http",
         "method": "GET",

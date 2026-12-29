@@ -3,7 +3,7 @@
   "info": {
     "title": "Krawl Dashboard API",
     "description": "API endpoints for the Krawl honeypot dashboard.\n\nEndpoints marked with a lock icon require authentication. Authenticate via `POST /api/auth` to obtain a session cookie.",
-    "version": "3.0.6"
+    "version": "3.1.0"
   },
   "paths": {
     "/<DASHBOARD-PATH>/api/auth": {
@@ -1670,6 +1670,89 @@
         ]
       }
     },
+    "/<DASHBOARD-PATH>/api/generated-page-scripts": {
+      "get": {
+        "summary": "Get Page Scripts",
+        "description": "The JavaScript settings of one deception page.",
+        "operationId": "get_page_scripts__DASHBOARD_PATH__api_generated_page_scripts_get",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Set Page Scripts",
+        "description": "Set the custom JavaScript of one deception page, and whether the scripts\ninside the page itself run.",
+        "operationId": "set_page_scripts__DASHBOARD_PATH__api_generated_page_scripts_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageScriptsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/<DASHBOARD-PATH>/api/rules/upload": {
       "post": {
         "summary": "Upload Rule File",
@@ -2132,6 +2215,29 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "PageScriptsRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "custom_js": {
+            "type": "string",
+            "title": "Custom Js",
+            "default": ""
+          },
+          "allow_scripts": {
+            "type": "boolean",
+            "title": "Allow Scripts",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "PageScriptsRequest"
       },
       "RunTaskRequest": {
         "properties": {
