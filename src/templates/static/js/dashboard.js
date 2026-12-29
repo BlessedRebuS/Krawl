@@ -1581,11 +1581,11 @@ window.deleteGeneratedPage = async function(path) {
 
 window.deleteSearchGeneratedPage = async function(btn, path) {
     const dashboardPath = window.__DASHBOARD_PATH__ || '';
-    const confirmed = await krawlModal.confirm('Delete "' + path + '"? This cannot be undone.');
+    const confirmed = await krawlModal.confirm('Delete "' + escapeHtml(path) + '"? This cannot be undone.');
     if (!confirmed) return;
     try {
         await fetch(dashboardPath + '/api/delete-generated-pages?ids=' + encodeURIComponent(path), { method: 'POST' });
-        krawlModal.success('Deleted ' + path);
+        krawlModal.success('Deleted ' + escapeHtml(path));
         const row = btn.closest('tr');
         if (row) row.remove();
         const summary = document.querySelector('.search-results-summary');
@@ -2583,9 +2583,8 @@ function _reloadExpandOverlay() {
 
 // Escape HTML to prevent XSS when inserting into innerHTML
 function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    // Quotes too: callers also build title="" and aria-label="" from the result.
+    return String(str ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
 // Icon set — inline Octicons on a 16 viewBox, sized and colored by CSS (.icon*).

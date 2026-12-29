@@ -6,6 +6,9 @@ quotes in its address and have an inline handler run them on click.
 
 import json
 import re
+import shutil
+import subprocess
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -64,3 +67,37 @@ def test_every_handler_argument_renders_as_one_json_string(value):
                 assert value.startswith(json.loads(literal)), (path.name, expr)
                 checked += 1
     assert checked > 30
+
+
+def test_scripts_escape_values_put_in_markup():
+    js = TEMPLATES / "static" / "js"
+    popup = (js / "map.js").read_text().split("marker.bindPopup(", 1)[1]
+    popup = popup.split("return marker;", 1)[0]
+    assert "${ip.ip}" not in popup
+    assert "openIpInsight('" not in popup
+    delete = (js / "dashboard.js").read_text()
+    delete = delete.split("window.deleteSearchGeneratedPage", 1)[1].split("};", 1)[0]
+    assert "Delete \"' + path" not in delete
+    assert "'Deleted ' + path" not in delete
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+@pytest.mark.parametrize(
+    ("script", "name"), [("charts.js", "_escapeHtml"), ("dashboard.js", "escapeHtml")]
+)
+def test_script_escapers_are_safe_inside_attributes(script, name):
+    """A campaign's path lands in title="" and aria-label="" (Threats tab)."""
+    source = (TEMPLATES / "static" / "js" / script).read_text()
+    body = re.search(rf"^function {name}\(.*?^\}}", source, re.M | re.S)[0]
+    value = "/a\"onfocus='x'<b>&"
+    out = subprocess.run(  # noqa: S603
+        [
+            shutil.which("node"),
+            "-e",
+            f"{body}\nconsole.log({name}({json.dumps(value)}))",
+        ],
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert out and not set("\"'<>") & set(out)
+    assert unescape(out) == value
