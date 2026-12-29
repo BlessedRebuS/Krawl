@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 from jinja2 import nodes
 
-from dependencies import get_templates
+from dependencies import _safe_url, get_templates
 from ip_utils import is_ignored_ip
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "src" / "templates"
@@ -138,6 +138,13 @@ def test_generated_page_buttons_do_not_run_the_path(template):
             env.from_string(f'<a onclick="{expr}">').render({name: {"path": path}})
         )
         assert "'" not in parser.found[0] and json.loads(parser.found[0]) == path
+
+
+def test_safe_url_keeps_local_links_on_this_site():
+    for url in ("//h", "/\\h", "/\t/h", "/\n\\h", "\t//h", "java\nscript:x", "\\\\h"):
+        assert _safe_url(url) == "", repr(url)
+    for url in ("/", "/a//b\\c", "/a?b=1", "https://h/x"):
+        assert _safe_url(url) == url
 
 
 def test_links_to_captured_pages_hide_the_dashboard_path():

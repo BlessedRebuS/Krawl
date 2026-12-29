@@ -174,10 +174,12 @@ def _safe_url(value):
     """
     if not value:
         return ""
-    url = str(value).strip()
+    # Browsers drop tab/CR/LF inside a URL and read "\" as "/", so "/\host"
+    # and "/<tab>/host" leave the site just like "//host".
+    url = re.sub(r"[\t\r\n]", "", str(value)).strip()
     if url.lower().startswith(("http://", "https://")):
         return url
-    if url.startswith("/") and not url.startswith("//"):
+    if url.startswith("/") and url[1:2] not in ("/", "\\"):
         return url
     return ""
 
