@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -51,5 +51,5 @@ def test_credentials_are_logged_in_utc(tokyo, monkeypatch):
     asyncio.run(honeypot.credential_capture_post(request, "login"))
 
     logged = datetime.strptime(lines[0].split("|")[0], "%Y-%m-%dT%H:%M:%SZ")
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(UTC).replace(tzinfo=None)
     assert abs(now - logged) < timedelta(minutes=1)
