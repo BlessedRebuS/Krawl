@@ -5,10 +5,10 @@
 {% from "dashboard/partials/_icons.html" import icon %}
 {% macro nav(id, label, color, shortcut='', protected=false) -%}
 <a class="nav-item" href="#{{ id }}" style="--nav-c: var({{ color }})"
-   :class="{ active: tab === '{{ id }}' }"
-   :aria-current="tab === '{{ id }}' ? 'page' : null"
+   :class="{ active: tab === {{ id | tojson | forceescape }} }"
+   :aria-current="tab === {{ id | tojson | forceescape }} ? 'page' : null"
    {% if protected %}x-show="authenticated" x-cloak{% endif %}
-   @click.prevent="go('{{ id }}')"
+   @click.prevent="go({{ id | tojson | forceescape }})"
    title="{{ label }}{% if shortcut %} (g {{ shortcut }}){% endif %}">
     {{ label }}
     {%- if caller is defined %}{{ caller() }}{% endif %}

@@ -23,7 +23,7 @@
 {{ a.city | default('', true) | e }}{% if a.city and a.country %}, {% endif %}{{ a.country | default(a.country_code or 'Unknown location', true) | e }}
 {%- endmacro %}
 {% macro ip(a) -%}
-<a class="ip-link" href="#ip-insight/{{ a.ip | e }}" title="Open in IP Insight" @click.prevent="openIpInsight('{{ a.ip | e }}')">{{ a.ip | e }}</a>
+<a class="ip-link" href="#ip-insight/{{ a.ip | e }}" title="Open in IP Insight" @click.prevent="openIpInsight({{ a.ip | tojson | forceescape }})">{{ a.ip | e }}</a>
 {%- if a.is_new %} <span class="attention-new" title="First seen in the last {{ s.hours }} hours">new</span>{% endif %}
 {%- endmacro %}
 

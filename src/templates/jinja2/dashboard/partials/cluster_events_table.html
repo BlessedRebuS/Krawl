@@ -39,7 +39,7 @@
             <td class="data data-mono">
                 <a href="#"
                    class="data-link"
-                   @click.prevent="openIpInsight('{{ item.ip | default('') | e }}')">{{ item.ip | default('') | e }}</a>
+                   @click.prevent="openIpInsight({{ item.ip | default('') | tojson | forceescape }})">{{ item.ip | default('') | e }}</a>
             </td>
             <td class="data data-mono">
                 {% if item.kind == 'file' %}

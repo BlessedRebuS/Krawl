@@ -77,8 +77,8 @@ def test_attacks_table_severity_chips_and_rule_picker():
         sort_order="desc",
         exclude_terms=[],
     )
-    assert "toggleAttacksSeverity('critical')" in html and "1.200" in html
-    assert re.search(r'class="facet-chip active" aria-pressed="true"\s+onclick="toggleAttacksSeverity\(\'high\'\)"', html)
+    assert "toggleAttacksSeverity(&#34;critical&#34;)" in html and "1.200" in html
+    assert re.search(r'class="facet-chip active" aria-pressed="true"\s+onclick="toggleAttacksSeverity\(&#34;high&#34;\)"', html)
     assert re.search(r'value="credential_fields" selected>&#9679; Credential capture \(1\)', html)
     assert "R sqli" not in html  # critical rule, critical not selected
 
