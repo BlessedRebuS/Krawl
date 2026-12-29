@@ -33,6 +33,11 @@ To access the service from your local machine:
 Then access at: http://localhost:{{ .Values.service.port }}
 {{- end }}
 {{- end }}
+{{- if and (or (eq .Values.mode "scalable") .Values.migration.enabled) (not .Values.postgres.existingSecret.name) (not .Values.postgres.generatePassword) (has .Values.postgres.password (list "krawl" "change-me")) }}
+WARNING: PostgreSQL uses the public default password "{{ .Values.postgres.password }}".
+On a new install set postgres.password or postgres.generatePassword=true. On an
+existing one change it in the database first (helm/README.md, "PostgreSQL password").
+{{- end }}
 Dashboard Access:
 {{- if .Values.config.dashboard.secret_path }}
   Configured path: /{{ .Values.config.dashboard.secret_path | trimPrefix "/" }}

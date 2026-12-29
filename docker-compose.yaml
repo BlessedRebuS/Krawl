@@ -9,7 +9,7 @@
 # docker/docker-compose.standalone.yaml. Development stacks that build from source
 # with hot-reload are under docker/dev/.
 #
-# !! IMPORTANT: Change the default PostgreSQL and Redis passwords before deploying to production !!
+# !! IMPORTANT: set KRAWL_DB_PASSWORD in a .env file before the first start in production !!
 services:
   postgres:
     image: postgres:16-alpine
@@ -36,11 +36,14 @@ services:
     shm_size: 256mb
     container_name: krawl-postgres
     ports:
-      - 5432:5432
+      # Reachable from this machine only. KRAWL_DB_BIND=0.0.0.0 opens it to the network.
+      - "${KRAWL_DB_BIND:-127.0.0.1}:5432:5432"
     environment:
       POSTGRES_DB: krawl
       POSTGRES_USER: krawl
-      POSTGRES_PASSWORD: krawl
+      # Set KRAWL_DB_PASSWORD in .env before the first start. PostgreSQL keeps the
+      # password it was created with: see docs/deployment-modes.md to change it later.
+      POSTGRES_PASSWORD: ${KRAWL_DB_PASSWORD:-krawl}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -120,7 +123,7 @@ services:
       - KRAWL_POSTGRES_HOST=postgres
       - KRAWL_POSTGRES_PORT=5432
       - KRAWL_POSTGRES_USER=krawl
-      - KRAWL_POSTGRES_PASSWORD=krawl
+      - KRAWL_POSTGRES_PASSWORD=${KRAWL_DB_PASSWORD:-krawl}
       - KRAWL_POSTGRES_DATABASE=krawl
       - KRAWL_REDIS_HOST=redis
       - KRAWL_REDIS_PORT=6379

@@ -45,6 +45,12 @@ applogger = get_app_logger()
 # a single dashboard click read every hashed row in the database.
 MAX_CANDIDATES = 5000
 
+# Every new payload is compared with every cluster, so uploads that each differ
+# would make all later ones slower. At the ceiling payloads still join existing
+# clusters and are still saved, but start no new cluster until retention has
+# removed old ones.
+MAX_CLUSTERS = 50_000
+
 
 class PayloadRepo:
     """Reads and writes captured file payloads, plus referer-history reads."""
@@ -356,7 +362,8 @@ class PayloadRepo:
         tlsh.diff, and either joins the nearest cluster under `threshold`
         (bumping capture_count / last_seen) or starts a new cluster with
         `digest` as its representative. Returns the cluster id, or None for an
-        unclusterable digest (TNULL / already assigned).
+        unclusterable digest (TNULL / already assigned) and for one that would
+        need a new cluster past MAX_CLUSTERS.
 
         `reps` is an optional caller-cached cluster_reps() list, appended to
         when a new cluster is seeded so a batch stays consistent without
@@ -394,6 +401,8 @@ class PayloadRepo:
                 )
                 session.commit()
                 return match_id
+            if len(reps) >= MAX_CLUSTERS:
+                return None
             cluster = PayloadCluster(
                 representative_hash=digest,
                 first_seen=timestamp,
