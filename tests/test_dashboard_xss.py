@@ -153,6 +153,15 @@ def test_links_to_captured_pages_hide_the_dashboard_path():
             assert "safe_url" in tag and 'rel="noopener noreferrer"' in tag, name
 
 
+def test_no_dashboard_script_comes_from_another_host():
+    js = TEMPLATES / "static" / "js"
+    for path in [*js.glob("*.js"), *JINJA.rglob("*.html")]:
+        text = path.read_text()
+        assert not re.search(r"""(?:<script[^>]*src|\.src)\s*=\s*["'`]https?:""", text)
+    assert "static/vendor/js/jszip.min.js" in (js / "dashboard.js").read_text()
+    assert (TEMPLATES / "static/vendor/js/jszip.min.js").is_file()
+
+
 @pytest.mark.parametrize("content_type", ["text/html", "application/xml"])
 def test_generated_pages_cannot_run_scripts(monkeypatch, content_type):
     from starlette.requests import Request

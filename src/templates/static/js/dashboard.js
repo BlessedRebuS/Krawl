@@ -1865,7 +1865,7 @@ async function _processZipFile(file) {
 function _loadJSZip() {
     return new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+        script.src = `${window.__DASHBOARD_PATH__}/static/vendor/js/jszip.min.js`;
         script.onload = resolve;
         script.onerror = () => reject(new Error('Failed to load JSZip library'));
         document.head.appendChild(script);
