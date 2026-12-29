@@ -38,6 +38,18 @@ def test_plain_addresses_are_still_tracked(address):
     assert is_ignored_ip(address, [], ignore_ipv6=False) is False
 
 
+def test_handlers_never_quote_a_template_value():
+    """HTML escaping is undone before the handler runs; only tojson is safe."""
+    unsafe = []
+    for path in JINJA.rglob("*.html"):
+        text = path.read_text()
+        for m in HANDLER.finditer(text):
+            open_quotes = re.sub(r"'[^'{]*'", "", m[1])  # drop closed literals
+            if re.search(r"'[^']*\{\{", open_quotes):
+                unsafe.append(f"{path.name}:{text[: m.start()].count(chr(10)) + 1}")
+    assert unsafe == []
+
+
 class _Handlers(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -101,3 +113,26 @@ def test_script_escapers_are_safe_inside_attributes(script, name):
     ).stdout.strip()
     assert out and not set("\"'<>") & set(out)
     assert unescape(out) == value
+
+
+@pytest.mark.parametrize(
+    "template", ["generated_pages_table.html", "search_results.html"]
+)
+def test_generated_page_buttons_do_not_run_the_path(template):
+    """The delete/view buttons of a page requested as /x');<code>;(' ."""
+    path = "/reports/q4');window.__pwn=document.domain;('"
+    env = get_templates().env
+    source = (JINJA / "dashboard" / "partials" / template).read_text()
+    exprs = [
+        expr
+        for m in HANDLER.finditer(source)
+        for expr in re.findall(r"\{\{[^}]*\.path[^}]*\}\}", m[1])
+    ]
+    assert exprs
+    for expr in exprs:
+        name = next(env.parse(expr).find_all(nodes.Name)).name
+        parser = _Handlers()
+        parser.feed(
+            env.from_string(f'<a onclick="{expr}">').render({name: {"path": path}})
+        )
+        assert "'" not in parser.found[0] and json.loads(parser.found[0]) == path
