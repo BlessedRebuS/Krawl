@@ -72,6 +72,30 @@ share the same resolution logic.
 {{- end }}
 
 {{/*
+Password for the chart-managed PostgreSQL Secret. With postgres.generatePassword
+a random one is made once, and the Secret in the cluster is reused from then on:
+PostgreSQL keeps the password its volume was created with, so a new value on an
+existing install would lock Krawl out.
+*/}}
+{{- define "krawl.postgres.password" -}}
+{{- if .Values.postgres.generatePassword }}
+{{- $name := printf "%s-postgres" (include "krawl.fullname" .) }}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace $name }}
+{{- if and $secret $secret.data (index $secret.data "postgres-password") }}
+{{- index $secret.data "postgres-password" | b64dec }}
+{{- else if not .Values.postgres.enabled }}
+{{- fail "postgres.generatePassword only works with the bundled PostgreSQL (postgres.enabled=true): set postgres.password or postgres.existingSecret for an external one" }}
+{{- else if lookup "v1" "PersistentVolumeClaim" .Release.Namespace $name }}
+{{- fail (printf "postgres.generatePassword: volume %s already holds a database but its password Secret is missing. Set postgres.password to the password it was created with" $name) }}
+{{- else }}
+{{- randAlphaNum 32 }}
+{{- end }}
+{{- else }}
+{{- .Values.postgres.password }}
+{{- end }}
+{{- end }}
+
+{{/*
 Resolve the Redis Secret name/key to reference for credentials.
 */}}
 {{- define "krawl.redis.secret" -}}

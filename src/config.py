@@ -11,6 +11,7 @@ from pathlib import Path
 import requests
 import yaml
 
+from ip_utils import parse_networks
 from logger import get_app_logger
 
 # Days of history the analyzer scores.
@@ -208,6 +209,8 @@ class Config:
     server_header: str = ""
     server_headers: list[str] = _copy_default(DEFAULT_SERVER_HEADERS)
     proxy_headers: list[str] = _copy_default(DEFAULT_PROXY_HEADERS)
+    # IPs/CIDRs allowed to set proxy_headers; empty accepts them from anyone
+    trusted_proxies: list[str] = dc_field(default_factory=list)
     credential_username_fields: list[str] = _copy_default(DEFAULT_USERNAME_FIELDS)
     credential_password_fields: list[str] = _copy_default(DEFAULT_PASSWORD_FIELDS)
     links_length_range: tuple[int, int] = (5, 15)
@@ -510,6 +513,7 @@ class Config:
 
         credentials = data.get("credentials") or {}
         proxy_headers = server.get("proxy_headers", DEFAULT_PROXY_HEADERS)
+        trusted_proxies = server.get("trusted_proxies") or []
         server_headers = server.get("server_headers", DEFAULT_SERVER_HEADERS)
         username_fields = credentials.get("username_fields", DEFAULT_USERNAME_FIELDS)
         password_fields = credentials.get("password_fields", DEFAULT_PASSWORD_FIELDS)
@@ -517,6 +521,7 @@ class Config:
         scoring_weights = analyzer.get("scoring_weights", DEFAULT_SCORING_WEIGHTS)
         _validate_settings(
             proxy_headers=proxy_headers,
+            trusted_proxies=trusted_proxies,
             server_headers=server_headers,
             username_fields=username_fields,
             password_fields=password_fields,
@@ -543,6 +548,7 @@ class Config:
             server_header=server.get("server_header", ""),
             server_headers=list(server_headers),
             proxy_headers=list(proxy_headers),
+            trusted_proxies=list(trusted_proxies),
             credential_username_fields=list(username_fields),
             credential_password_fields=list(password_fields),
             links_length_range=(
@@ -703,6 +709,13 @@ def _validate_settings(**settings) -> None:
     ):
         if not string_list(settings[key]) or not settings[key]:
             fail(f"{where} must be a non-empty list of strings")
+    # A typo here must not silently fall back to trusting everyone, or no one.
+    try:
+        if not string_list(settings["trusted_proxies"]):
+            raise ValueError("not a list of strings")
+        parse_networks(tuple(settings["trusted_proxies"]))
+    except ValueError as e:
+        fail(f"server.trusted_proxies must be a list of IPs or CIDRs: {e}")
     codes = settings["error_codes"]
     if not isinstance(codes, list) or not all(
         type(code) is int and 100 <= code <= 599 for code in codes
@@ -791,6 +804,7 @@ def override_config_from_env(config: Config = None):
     # Env overrides must not empty the settings from_yaml already validated.
     _validate_settings(
         proxy_headers=config.proxy_headers,
+        trusted_proxies=config.trusted_proxies,
         server_headers=config.server_headers,
         username_fields=config.credential_username_fields,
         password_fields=config.credential_password_fields,

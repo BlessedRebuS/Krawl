@@ -49,6 +49,44 @@ config:
       - X-Real-IP
 ```
 
+## Trusting Only Your Proxy
+
+By default Krawl believes these headers from anyone. A visitor who can reach Krawl can then
+choose the IP it is logged under: frame someone else's address, avoid a ban, or get around the
+per-IP lockout of the dashboard login. Krawl logs a warning at startup while this is the case.
+
+Set `trusted_proxies` to the addresses your proxy connects **from**, and the headers count only
+on those connections. Everyone else is logged under the address they really connect from:
+
+```yaml
+server:
+  proxy_headers: [X-Forwarded-For]
+  trusted_proxies: ["172.18.0.0/16"]
+```
+
+Or set `KRAWL_TRUSTED_PROXIES=172.18.0.0/16` (comma-separated), or `config.server.trusted_proxies`
+in the Helm values.
+
+| Setup | `trusted_proxies` |
+|-------|-------------------|
+| nginx on the same host | `127.0.0.1` (`172.16.0.0/12` if Krawl runs in Docker) |
+| Proxy in another container | The subnet of their Docker network |
+| Kubernetes ingress | The pod CIDR of your cluster |
+| Cloudflare in front of nginx | The nginx address **and** the [Cloudflare ranges](https://www.cloudflare.com/ips/) |
+
+Keep two things in mind:
+
+- **List only headers your proxy sets** in `proxy_headers`. Most proxies pass unknown headers
+  through, so with nginx alone a visitor could still send `CF-Connecting-IP`.
+- **List every proxy in the chain.** Krawl reads `X-Forwarded-For` from the right and stops at the
+  first address that is not trusted. If one is missing, all visitors get that proxy's IP.
+
+To check it, open the site through your proxy and look for your own IP in the dashboard.
+
+Docker can hide the real source address (Docker Desktop, or the userland proxy): every direct
+connection then seems to come from the Docker gateway. In that case do not publish Krawl's port
+to the internet, only the proxy's.
+
 ## NGINX Configuration
 
 ```nginx

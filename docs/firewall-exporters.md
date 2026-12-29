@@ -75,8 +75,8 @@ succeeds — that provider's ranges just aren't excluded, and a warning is logge
 | Format | Description | Output |
 |--------|-------------|--------|
 | `raw` | Plain text, one IP per line | `192.168.1.1\n192.168.1.2` |
-| `iptables` | IPTables DROP rules | `iptables -A INPUT -s 192.168.1.1 -j DROP` |
-| `nftables` | NFTables set-based rules | `nft add set inet filter blacklist { ... }` |
+| `iptables` | IPTables DROP rules | `iptables -A INPUT -s 192.168.1.1 -j DROP` (`ip6tables` for IPv6) |
+| `nftables` | NFTables set-based rules | `add set inet filter blacklist { ... }` and a drop rule (`blacklist6` for IPv6) |
 
 **Examples:**
 
@@ -90,10 +90,15 @@ curl "https://your-krawl-instance/<DASHBOARD-PATH>/api/export-ips?categories=att
 # Export all categories as nftables rules
 curl "https://your-krawl-instance/<DASHBOARD-PATH>/api/export-ips?categories=attacker,bad_crawler,regular_user,good_crawler&fwtype=nftables"
 
-# Save to file for cron-based updates
-curl -o /etc/iptables/krawl-banlist.sh \
+# Save a ruleset to read before you run it
+curl -fsS -o krawl-banlist.sh \
   "https://your-krawl-instance/<DASHBOARD-PATH>/api/export-ips?categories=attacker&fwtype=iptables"
 ```
+
+For scheduled updates use the scripts in `plugins/iptables/` and `plugins/nftables/`.
+They download only the IP list, check that every line is an IP address and build the
+rules themselves. Don't pipe a downloaded ruleset into a root shell from cron: whoever
+can change that response would run commands on the firewall host.
 
 **Notes:**
 - This endpoint does not require authentication
@@ -127,13 +132,14 @@ The duration comes from `CROWDSEC_BAN_DURATION` in `src/firewall/__init__.py`
 stops, long enough that a half-hourly sync refreshes rather than churns.
 
 `cscli decisions import` accepts only csv, json or values, and picks the
-parser from the file extension, so save the export as a `.json` file (or pass
-`--format json`):
+parser from the file extension, so save the export as a `.json` file or pass
+`--format json`:
 
 ```bash
-curl -fsS "<DASHBOARD-PATH>/api/export-ips?categories=attacker&fwtype=crowdsec" \
-  -o /tmp/krawl_decisions.json
-cscli decisions import -i /tmp/krawl_decisions.json --format json
+out="$(mktemp)"
+curl -fsS "<DASHBOARD-PATH>/api/export-ips?categories=attacker&fwtype=crowdsec" -o "$out"
+cscli decisions import -i "$out" --format json
+rm -f "$out"
 ```
 
 Krawl keeps exporting an attacker for as long as it stays categorized, so each

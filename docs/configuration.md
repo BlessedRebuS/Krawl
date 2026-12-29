@@ -21,7 +21,7 @@ The variable name is `KRAWL_` plus the setting path in upper case, so `dashboard
 becomes `KRAWL_DASHBOARD_PASSWORD`.
 
 <details markdown>
-<summary><b>Server and link generation</b> (17 variables)</summary>
+<summary><b>Server and link generation</b> (18 variables)</summary>
 
 How Krawl presents itself and shapes the maze of generated pages.
 
@@ -33,6 +33,7 @@ How Krawl presents itself and shapes the maze of generated pages.
 | `KRAWL_SERVER_HEADER` | HTTP Server header for deception; empty picks one of `KRAWL_SERVER_HEADERS` | `""` |
 | `KRAWL_SERVER_HEADERS` | Comma-separated Server headers to pick from at random | Apache, nginx, IIS, cloudflare, AmazonS3, gunicorn |
 | `KRAWL_PROXY_HEADERS` | Comma-separated headers carrying the real client IP behind a proxy, checked in order | `CF-Connecting-IP,X-Forwarded-For,X-Real-IP` |
+| `KRAWL_TRUSTED_PROXIES` | Comma-separated IPs/CIDRs of your reverse proxies. When set, proxy headers count only on connections from them; empty accepts them from anyone ([details](reverse-proxy.md#trusting-only-your-proxy)) | `""` |
 | `KRAWL_LINKS_LENGTH_RANGE` | Link length range as `min,max` | `5,15` |
 | `KRAWL_LINKS_PER_PAGE_RANGE` | Links per page as `min,max` | `10,15` |
 | `KRAWL_CHAR_SPACE` | Characters used for link generation | `abcdefgh...` |

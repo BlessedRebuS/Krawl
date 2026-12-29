@@ -12,26 +12,20 @@ Automatically block malicious IPs detected by Krawl using iptables firewall rule
 
 ## Quick Setup
 
-### 1. Create the script
+### 1. Get the script
+
+Copy [`krawl-iptables.sh`](krawl-iptables.sh) to the firewall host, set `KRAWL_URL` at the top to
+your Krawl address and dashboard path, and make it executable. Keep it writable by root
+only, since it runs as root:
 
 ```bash
-#!/bin/bash
-KRAWL_URL="https://your-krawl-instance/your-dashboard-path"
-curl -s "${KRAWL_URL}/api/export-ips?categories=attacker&fwtype=iptables" > /tmp/krawl_iptables_rules.sh
-sudo bash /tmp/krawl_iptables_rules.sh
-rm -f /tmp/krawl_iptables_rules.sh
-echo "Krawl iptables rules updated"
-```
-
-Save as `krawl-iptables.sh` and make executable:
-```bash
-chmod +x krawl-iptables.sh
+sudo install -o root -g root -m 755 krawl-iptables.sh /usr/local/sbin/krawl-iptables.sh
 ```
 
 ### 2. Test it
 
 ```bash
-sudo ./krawl-iptables.sh
+sudo /usr/local/sbin/krawl-iptables.sh
 ```
 
 ### 3. Schedule with Cron
@@ -42,7 +36,7 @@ sudo crontab -e
 
 Add this line to update rules every hour:
 ```bash
-0 * * * * /path/to/krawl-iptables.sh
+0 * * * * /usr/local/sbin/krawl-iptables.sh
 ```
 
 ## Commands
@@ -80,6 +74,14 @@ sudo iptables-save > /etc/iptables/rules.v4
 
 ## How It Works
 
-1. Script fetches iptables-formatted rules from Krawl API (`/api/export-ips?categories=attacker&fwtype=iptables`)
-2. Executes the downloaded bash script
-3. Drops all traffic from blacklisted IPs immediately
+1. The script downloads the plain IP list from Krawl (`/api/export-ips?categories=attacker&fwtype=raw`)
+2. It ignores every line that is not an IP address, so nothing received is ever executed
+3. It adds one `DROP` rule to the `INPUT` chain for each IP that has none yet (`ip6tables` for IPv6)
+
+Existing rules are never removed or duplicated, so it can run as often as you like.
+
+## Upgrading from an older script
+
+Versions up to 3.0.5 downloaded a shell script from Krawl to a fixed file in `/tmp` and ran
+it as root. Replace your copy with the current script: anyone able to change that response,
+or to create that file first, could run commands as root. Your existing rules are kept.

@@ -12,6 +12,7 @@ data:
       delay: {{ .Values.config.server.delay }}
       server_headers: {{ .Values.config.server.server_headers | toJson }}
       proxy_headers: {{ .Values.config.server.proxy_headers | toJson }}
+      trusted_proxies: {{ .Values.config.server.trusted_proxies | default list | toJson }}
     credentials:
       username_fields: {{ .Values.config.credentials.username_fields | toJson }}
       password_fields: {{ .Values.config.credentials.password_fields | toJson }}

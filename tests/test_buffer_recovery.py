@@ -139,3 +139,45 @@ def test_failed_transaction_does_not_publish_a_ban(tmp_path, monkeypatch):
         == 1
     )
     assert ban_cache.is_banned("203.0.113.7")
+
+
+def test_nul_bytes_from_a_client_are_stored_not_fatal(tmp_path):
+    # PostgreSQL refuses NUL in text, and one refused row used to fail every flush.
+    initialize_database(str(tmp_path / "nul.db"))
+    db = get_database()
+    core._buffer_access_log_entry(
+        **entry(
+            raw_request="POST /upload HTTP/1.1\r\n\r\na\x00b\ud800",
+            file_payloads=[
+                {"filename": "a\x00.php", "content_type": "x/\x00", "size": 1}
+            ],
+        )
+    )
+    assert db.flush_access_log_buffer() == 1
+    log = db.session.query(AccessLog).one()
+    upload = db.session.query(CapturedPayload).one()
+    assert log.raw_request.endswith("a\ufffdb?")
+    assert (upload.filename, upload.content_type) == ("a\ufffd.php", "x/\ufffd")
+
+
+def test_one_bad_entry_never_blocks_the_others(tmp_path, monkeypatch):
+    initialize_database(str(tmp_path / "poison.db"))
+    db = get_database()
+    real = core.sanitize_path
+
+    def refuse(value):
+        if value == "/poison":
+            raise ValueError("cannot be stored")
+        return real(value)
+
+    monkeypatch.setattr(core, "sanitize_path", refuse)
+    for path in ("/a", "/b", "/poison", "/c", "/d"):
+        core._buffer_access_log_entry(**entry(path=path, request_assets=[]))
+    assert db.flush_access_log_buffer() == 5
+    assert len(core._write_buffer) == 0
+    assert [log.path for log in db.session.query(AccessLog).order_by(AccessLog.id)] == [
+        "/a",
+        "/b",
+        "/c",
+        "/d",
+    ]

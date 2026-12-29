@@ -33,6 +33,45 @@ def _parse_ignored_networks(entries: tuple[str, ...]) -> tuple:
     return tuple(networks)
 
 
+@lru_cache(maxsize=8)
+def parse_networks(entries: tuple[str, ...]) -> tuple:
+    """IPs/CIDRs as ip_network objects; ValueError on the first bad one."""
+    return tuple(ipaddress.ip_network(entry, strict=False) for entry in entries)
+
+
+def _is_trusted(ip_str: str, networks: tuple) -> bool:
+    if not is_plain_ip(ip_str):
+        return False
+    ip = ipaddress.ip_address(ip_str)
+    # A dual-stack socket reports IPv4 peers as ::ffff:10.0.0.1
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return any(ip.version == net.version and ip in net for net in networks)
+
+
+def client_behind_proxies(
+    peer: str, header_values: list[str], trusted: tuple[str, ...]
+) -> str:
+    """Real client of a connection from `peer`, believing only trusted proxies.
+
+    `header_values` holds the value of each configured proxy header present, in
+    order. Proxies append to X-Forwarded-For, so everything left of the last
+    address no trusted proxy owns was sent by the client and proves nothing.
+    """
+    networks = parse_networks(trusted)
+    if not _is_trusted(peer, networks):
+        return peer
+    for value in header_values:
+        hops = [hop.strip() for hop in value.split(",")]
+        for hop in reversed(hops):
+            if not is_plain_ip(hop):
+                break  # not something a proxy writes: try the next header
+            if not _is_trusted(hop, networks):
+                return hop
+        else:
+            return hops[0]  # the request started at a trusted address
+    return peer
+
+
 def is_plain_ip(ip_str: str) -> bool:
     """True for a single IPv4/IPv6 address without a zone, private ones included.
 

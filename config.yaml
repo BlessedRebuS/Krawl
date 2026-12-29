@@ -32,6 +32,10 @@ server:
   server_headers: ["Apache/2.4.41 (Ubuntu)", "nginx/1.18.0", "Microsoft-IIS/10.0", "cloudflare", "AmazonS3", "gunicorn/20.1.0"]
   # Headers that carry the real client IP behind a proxy, checked in order.
   proxy_headers: [CF-Connecting-IP, X-Forwarded-For, X-Real-IP]
+  # Your reverse proxy's IPs/CIDRs, e.g. ["10.0.0.5", "172.18.0.0/16"]. When set, the
+  # headers above count only on connections from them, so visitors cannot fake their
+  # IP. Empty accepts the headers from anyone. See docs/reverse-proxy.md
+  trusted_proxies: []
 
 links:
   min_length: 5

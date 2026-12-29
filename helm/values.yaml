@@ -223,6 +223,10 @@ config:
     delay: 100
     server_headers: ["Apache/2.4.41 (Ubuntu)", "nginx/1.18.0", "Microsoft-IIS/10.0", "cloudflare", "AmazonS3", "gunicorn/20.1.0"]  # Server header picked at random
     proxy_headers: [CF-Connecting-IP, X-Forwarded-For, X-Real-IP]  # Real client IP headers, in order
+    # Your ingress or proxy IPs/CIDRs (usually the pod CIDR). When set, proxy_headers count
+    # only on connections from them, so visitors cannot fake their IP. Empty accepts them
+    # from anyone. See docs/reverse-proxy.md
+    trusted_proxies: []
   credentials:  # A POST/PUT with any of these form fields is logged as a credential attempt
     username_fields: [username, user, login, email, log, userid, account]
     password_fields: [password, pass, passwd, pwd, passphrase]
@@ -455,7 +459,13 @@ postgres:
   host: "postgres"
   port: 5432
   user: "krawl"
+  # Change it before the first install. PostgreSQL keeps the password its volume was
+  # created with: on a running install change it in the database first.
   password: "krawl"
+  # Make a random password on a new install and ignore `password`. An existing install
+  # keeps the password in its Secret. Not for tools that render the chart without
+  # reading the cluster (Argo CD, `helm template`): they would make a new one each time.
+  generatePassword: false
   database: "krawl"
   # Read credentials from an externally-managed Secret. `name` empty = use the
   # chart-managed Secret built from `password` above. Any connection key left
