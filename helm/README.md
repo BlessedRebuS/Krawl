@@ -23,7 +23,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart \
 
 ### From the Helm Repository
 
-For tools that do not support OCI registries. It lists stable releases only, from 3.0.2 onwards.
+For tools that do not support OCI registries. It lists stable releases only, from 3.1.0 onwards.
 
 ```bash
 helm repo add krawl https://blessedrebus.github.io/Krawl/charts
@@ -664,7 +664,7 @@ and changing just the value locks Krawl out. To change it on a running install:
 
 ```bash
 kubectl exec -it -n krawl-system statefulset/krawl-postgres -- psql -U krawl -d krawl -c '\password krawl'
-helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.0.6 -f values.yaml \
+helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 -f values.yaml \
   --set postgres.password=the-same-new-password
 ```
 
