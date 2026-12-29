@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import create_engine, event, insert, text
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session, scoped_session, sessionmaker
 
 from database.access_logs import AccessLogRepo
@@ -135,6 +136,14 @@ def _rule_name(rule_names: dict[str, str], attack_type: str) -> str | None:
     """The stored YARA rule name for one detection, cut to the column size."""
     name = rule_names.get(attack_type)
     return name[:MAX_RULE_NAME_LENGTH] if name else None
+
+
+def _pg_text(value: str | None, limit: int | None = None) -> str | None:
+    """Client text PostgreSQL can store: it has no NUL character and no surrogates."""
+    if not value:
+        return None
+    value = value.replace("\x00", "\ufffd")
+    return value.encode("utf-8", "replace").decode("utf-8")[:limit]
 
 
 def _buffer_access_log_entry(**kwargs) -> None:
@@ -619,7 +628,7 @@ class DatabaseManager:
                         "is_suspicious": entry.get("is_suspicious", False),
                         "is_honeypot_trigger": entry.get("is_honeypot_trigger", False),
                         "timestamp": ts,
-                        "raw_request": entry.get("raw_request"),
+                        "raw_request": _pg_text(entry.get("raw_request")),
                         "referer": (
                             sanitize_path(entry.get("referer"))
                             if entry.get("referer")
@@ -667,12 +676,8 @@ class DatabaseManager:
                 {
                     "access_log_id": log_id,
                     "ip": sanitize_ip(entry["ip"]),
-                    "filename": (
-                        fp.get("filename")[:255] if fp.get("filename") else None
-                    ),
-                    "content_type": (
-                        fp.get("content_type")[:128] if fp.get("content_type") else None
-                    ),
+                    "filename": _pg_text(fp.get("filename"), 255),
+                    "content_type": _pg_text(fp.get("content_type"), 128),
                     "size": fp.get("size", 0),
                     "tlsh_hash": fp.get("tlsh_hash"),
                     "cluster_id": fp.get("cluster_id"),
@@ -701,6 +706,19 @@ class DatabaseManager:
             session.commit()
             return len(logs)
 
+        except (ValueError, DataError) as e:
+            # The database is fine, a value in the batch is not. Re-queued, it would
+            # fail the same way forever and no request would be logged again.
+            session.rollback()
+            if len(entries) == 1:
+                applogger.error(
+                    f"Dropped an access log entry that cannot be saved: {e}"
+                )
+                return 1  # handled: the rest of the buffer must still flush
+            half = len(entries) // 2
+            self._insert_access_log_batch(entries[:half])
+            self._insert_access_log_batch(entries[half:])
+            return len(entries)
         except Exception as e:
             session.rollback()
             applogger.error(
