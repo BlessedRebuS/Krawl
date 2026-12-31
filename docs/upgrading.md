@@ -1,6 +1,6 @@
 # Upgrading
 
-## After 3.1.0: exports default to the last 30 days
+## From 3.1.0 to 3.1.1: exports default to the last 30 days
 
 `/api/export-ips` and the public banlist (`banlist.export_path`) now leave out
 automatically categorized IPs not seen in the last 30 days when
