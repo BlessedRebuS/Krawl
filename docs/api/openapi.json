@@ -3,7 +3,7 @@
   "info": {
     "title": "Krawl Dashboard API",
     "description": "API endpoints for the Krawl honeypot dashboard.\n\nEndpoints marked with a lock icon require authentication. Authenticate via `POST /api/auth` to obtain a session cookie.",
-    "version": "3.1.0"
+    "version": "3.1.1"
   },
   "paths": {
     "/<DASHBOARD-PATH>/api/auth": {
@@ -1426,18 +1426,12 @@
             "in": "query",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Exclude automatically categorized IPs not seen within this duration (e.g. 12h, 30d, 2w, 6m, 1y; a bare number is days, 0 is no limit). Manual bans and manually assigned categories are exempt; timed_out and merged upstream banlists are not filtered.",
+              "type": "string",
+              "description": "Exclude automatically categorized IPs not seen within this duration (e.g. 12h, 30d, 2w, 6m, 1y; a bare number is days, 0 is all time). Manual bans and manually assigned categories are exempt; timed_out and merged upstream banlists are not filtered.",
+              "default": "30d",
               "title": "Max Last Seen Age"
             },
-            "description": "Exclude automatically categorized IPs not seen within this duration (e.g. 12h, 30d, 2w, 6m, 1y; a bare number is days, 0 is no limit). Manual bans and manually assigned categories are exempt; timed_out and merged upstream banlists are not filtered."
+            "description": "Exclude automatically categorized IPs not seen within this duration (e.g. 12h, 30d, 2w, 6m, 1y; a bare number is days, 0 is all time). Manual bans and manually assigned categories are exempt; timed_out and merged upstream banlists are not filtered."
           }
         ],
         "responses": {

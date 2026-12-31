@@ -307,7 +307,7 @@ For more details on both modes, see [Deployment Modes](docs/deployment-modes.md)
 The Helm chart **defaults to scalable mode** with bundled PostgreSQL and Redis:
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.0 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.1 \
   -n krawl-system --create-namespace \
   --set postgres.password=your-password \
   --set redis.password=your-redis-password \
@@ -350,6 +350,8 @@ The `/api/export-ips` endpoint queries the database directly and supports filter
 ```bash
 curl "https://your-krawl-instance/<DASHBOARD-PATH>/api/export-ips?categories=attacker&fwtype=raw"
 ```
+
+Exports cover IPs seen in the last 30 days. Add `max_last_seen_age=90d` for another window, or `max_last_seen_age=0` for all time.
 
 This enables automatic blocking of malicious traffic across various platforms:
 * [OPNsense and pfSense](https://ipv64.net/v64_blocklist_integration_guide)

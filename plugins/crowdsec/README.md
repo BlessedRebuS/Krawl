@@ -54,7 +54,7 @@ Krawl keeps an IP's category after the IP goes quiet, so without a limit every
 attacker it has ever seen is re-imported on each sync and never expires.
 `max_last_seen_age=30d` leaves out IPs not seen in the last 30 days; their
 decisions then run out within 4 hours. Manual bans in Krawl are always
-exported. Remove the parameter to export every categorized IP.
+exported. Set it to `0` to export every categorized IP.
 
 ## Notes
 

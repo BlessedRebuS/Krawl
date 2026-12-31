@@ -394,7 +394,7 @@ document.addEventListener('alpine:init', () => {
         dashboardPath: window.__DASHBOARD_PATH__ || '',
 
         // Export IPs modal
-        exportModal: { show: false, categories: ['attacker'], fwtype: 'raw', error: '', loading: false, mergeBanlists: false, maxLastSeenAge: '', excludeCdn: ['cloudflare', 'fastly', 'cloudfront', 'google', 'bunny'] },
+        exportModal: { show: false, categories: ['attacker'], fwtype: 'raw', error: '', loading: false, mergeBanlists: false, maxLastSeenAge: '30d', excludeCdn: ['cloudflare', 'fastly', 'cloudfront', 'google', 'bunny'] },
         settingsModal: { show: false },
         banlistSources: [],
         showBanlistSources: false,

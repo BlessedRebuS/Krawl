@@ -7,9 +7,9 @@ KRAWL_URL="https://your-krawl-instance/your-dashboard-path"
 CATEGORIES="attacker"
 # Optional: also export IPs pulled from the configured upstream banlists
 MERGE_BANLISTS="false"
-# Optional: leave out IPs not seen within this age (e.g. 30d), so their
-# CrowdSec decisions expire. Empty exports every categorized IP.
-MAX_LAST_SEEN_AGE=""
+# Leave out IPs not seen within this age, so their CrowdSec decisions expire.
+# 0 exports every categorized IP.
+MAX_LAST_SEEN_AGE="30d"
 
 OUT="$(mktemp /tmp/krawl_crowdsec.XXXXXX.json)"
 trap 'rm -f "${OUT}"' EXIT

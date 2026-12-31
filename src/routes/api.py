@@ -34,7 +34,7 @@ from auth_store import (
     recent_failures,
     save_attempts,
 )
-from config import get_config, parse_duration_strict
+from config import DEFAULT_EXPORT_AGE, get_config, parse_duration_strict
 from dashboard_cache import (
     get_cached_table,
     invalidate_table_cache,
@@ -1222,11 +1222,11 @@ async def export_ips(
     fwtype: str = Query("raw"),
     merge_banlists: bool = Query(False),
     exclude_cdn: str = Query(""),
-    max_last_seen_age: str | None = Query(
-        None,
+    max_last_seen_age: str = Query(
+        DEFAULT_EXPORT_AGE,
         description=(
             "Exclude automatically categorized IPs not seen within this duration"
-            " (e.g. 12h, 30d, 2w, 6m, 1y; a bare number is days, 0 is no limit)."
+            " (e.g. 12h, 30d, 2w, 6m, 1y; a bare number is days, 0 is all time)."
             " Manual bans and manually assigned categories are exempt; timed_out"
             " and merged upstream banlists are not filtered."
         ),
@@ -1244,11 +1244,11 @@ async def export_ips(
         return JSONResponse(content={"error": "Invalid categories"}, status_code=400)
 
     try:
-        inactivity_age = parse_duration_strict(max_last_seen_age)
+        inactivity_age = parse_duration_strict(max_last_seen_age or DEFAULT_EXPORT_AGE)
     except ValueError as exc:
         return JSONResponse(content={"error": str(exc)}, status_code=400)
 
-    from firewall import FORMATS, format_banlist
+    from firewall import FORMATS, render_export
 
     if fwtype.lower() not in FORMATS:
         return JSONResponse(
@@ -1284,22 +1284,10 @@ async def export_ips(
                 f"[ExportIPs] Merged {len(external)} external banlist IPs"
             )
 
-        ips = list(ip_set)
-
-        from ip_utils import get_cdn_networks, is_cdn_ip, is_valid_public_ip
-
-        public_ips = [ip for ip in ips if is_valid_public_ip(ip, server_ip)]
-
         providers = [p.strip() for p in exclude_cdn.split(",") if p.strip()]
-        if providers:
-            cdn_nets = await asyncio.to_thread(get_cdn_networks, providers)
-            before = len(public_ips)
-            public_ips = [ip for ip in public_ips if not is_cdn_ip(ip, cdn_nets)]
-            get_app_logger().debug(
-                f"[ExportIPs] Excluded {before - len(public_ips)} CDN IPs"
-            )
-
-        content = format_banlist(fwtype, public_ips)
+        content = await asyncio.to_thread(
+            render_export, ip_set, fwtype, server_ip, providers
+        )
 
         cat_label = "_".join(sorted(cat_list))
         filename = f"{fwtype}_{cat_label}_export.txt"
@@ -1310,7 +1298,7 @@ async def export_ips(
             media_type="text/plain",
             headers={
                 "Content-Disposition": f'attachment; filename="{filename}"',
-                "Content-Length": str(len(content.encode("utf-8"))),
+                "Content-Length": str(len(content)),
             },
         )
     except Exception as e:
@@ -1955,8 +1943,10 @@ async def webhook_cloudflare_sync(request: Request):
             status_code=400,
         )
 
-    result = sync_banlist_to_cloudflare(cf_config)
+    result = await asyncio.to_thread(sync_banlist_to_cloudflare, cf_config)
 
+    # Reload: the sync may have stored a list_id, or the config changed meanwhile
+    cf_config = get_cloudflare_config()
     # Update last_sync info
     cf_config["last_sync"] = datetime.now(UTC).isoformat()
     cf_config["last_sync_status"] = result.get("status", "error")
