@@ -140,6 +140,10 @@ def parse_duration(value, default: timedelta | None) -> timedelta | None:
     return amount * _DURATION_UNITS[match[2] or "d"]
 
 
+# Applied by the export routes when max_last_seen_age is omitted; "0" is all time.
+DEFAULT_EXPORT_AGE = "30d"
+
+
 def parse_duration_strict(value: str | None) -> timedelta | None:
     """Parse an optional duration parameter, raising ValueError when invalid.
 

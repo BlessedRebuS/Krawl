@@ -3,8 +3,7 @@ import asyncio
 from fastapi import Request, Response
 from fastapi.responses import PlainTextResponse
 
-from config import parse_duration_strict
-from ip_utils import is_valid_public_ip
+from config import DEFAULT_EXPORT_AGE, parse_duration_strict
 
 
 async def public_banlist_handler(request: Request):
@@ -28,7 +27,7 @@ async def public_banlist_handler(request: Request):
     fwtype_str = request.query_params.get("fwtype", "raw")
     try:
         inactivity_age = parse_duration_strict(
-            request.query_params.get("max_last_seen_age")
+            request.query_params.get("max_last_seen_age") or DEFAULT_EXPORT_AGE
         )
     except ValueError as exc:
         return PlainTextResponse(content=str(exc), status_code=400)
@@ -56,11 +55,10 @@ async def public_banlist_handler(request: Request):
         )
         ip_set.update(timedout)
 
-    from firewall import format_banlist
+    from firewall import render_export
 
-    public_ips = [ip for ip in ip_set if is_valid_public_ip(ip, server_ip)]
     try:
-        content = format_banlist(fwtype_str, public_ips)
+        content = await asyncio.to_thread(render_export, ip_set, fwtype_str, server_ip)
     except ValueError as e:
         return PlainTextResponse(content=str(e), status_code=400)
 
@@ -73,6 +71,6 @@ async def public_banlist_handler(request: Request):
         media_type="text/plain",
         headers={
             "Content-Disposition": f'inline; filename="{filename}"',
-            "Content-Length": str(len(content.encode("utf-8"))),
+            "Content-Length": str(len(content)),
         },
     )
