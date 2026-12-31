@@ -351,6 +351,8 @@ The `/api/export-ips` endpoint queries the database directly and supports filter
 curl "https://your-krawl-instance/<DASHBOARD-PATH>/api/export-ips?categories=attacker&fwtype=raw"
 ```
 
+Exports cover IPs seen in the last 30 days. Add `max_last_seen_age=90d` for another window, or `max_last_seen_age=0` for all time.
+
 This enables automatic blocking of malicious traffic across various platforms:
 * [OPNsense and pfSense](https://ipv64.net/v64_blocklist_integration_guide)
 * [RouterOS](https://rentry.co/krawl-routeros)

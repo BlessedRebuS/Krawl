@@ -1,11 +1,26 @@
-# Upgrading from 2.4 to 3.0
+# Upgrading
+
+## After 3.1.0: exports default to the last 30 days
+
+`/api/export-ips` and the public banlist (`banlist.export_path`) now leave out
+automatically categorized IPs not seen in the last 30 days when
+`max_last_seen_age` is omitted or empty. They used to cover all time, so clients
+that do not send the parameter get shorter lists. That includes the bundled
+iptables and nftables scripts and the fail2ban example.
+
+To keep the old behaviour, add `max_last_seen_age=0` to the export URL. Manual
+bans, manual categories, `timed_out` IPs and merged upstream banlists are not
+affected, and neither is the Cloudflare sync. See
+[Firewall Exporters](firewall-exporters.md).
+
+## From 2.4 to 3.0
 
 Krawl 3.0 upgrades a 2.4 database in place: start the new image on the same
 SQLite file or PostgreSQL database. Back it up first; see [Backups](backups.md).
 
-## Breaking changes
+### Breaking changes
 
-### wordlists.json is gone
+#### wordlists.json is gone
 
 Detection now runs on YARA rules, and bait content lives in files under
 `responses/`. Krawl ignores a mounted `wordlists.json`, logging one warning at
@@ -15,7 +30,7 @@ startup. Move any values you customised into `config.yaml`: see
 In Helm, the `wordlists:` values and their ConfigMap are removed. Set the same
 keys under `config:`.
 
-### Retention has its own section
+#### Retention has its own section
 
 `database.retention_days` is replaced by the `retention:` section, with a
 separate window for each kind of data:
@@ -33,13 +48,13 @@ retention:
 windows when their own setting is absent, but both are deprecated. See
 [Retention](retention.md).
 
-### Cleanup moved off startup
+#### Cleanup moved off startup
 
 Purging ignored IPs, and IPv6 rows when `ipv6.purge_existing` is on, now runs
 in the nightly `db-cleanup` task (03:00), not at startup. Run it sooner from
 **Settings → Maintenance**.
 
-### Container and chart defaults
+#### Container and chart defaults
 
 - Helm's pod memory request and limit rose from 64Mi/256Mi to 128Mi/512Mi, and
   pods run as UID 1000.
@@ -49,7 +64,7 @@ in the nightly `db-cleanup` task (03:00), not at startup. Run it sooner from
   [Configuration](configuration.md#web-server-container-image) rather than a
   custom `command:`.
 
-## What happens on first start
+### What happens on first start
 
 - **Schema.** New columns and indexes are added at startup. On PostgreSQL, the
   large indexes are built afterwards by the `build-online-indexes` task with
@@ -63,7 +78,7 @@ in the nightly `db-cleanup` task (03:00), not at startup. Run it sooner from
   *legacy* in the Rules tab, and count toward a rule only when it is the only
   rule of their attack type.
 
-## New in 3.0
+### New in 3.0
 
 - [YARA detection](detection.md) with over 3,100 bundled rules, a fake reply
   for each kind of attack, and rule uploads from the dashboard.

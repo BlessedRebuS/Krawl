@@ -5,6 +5,8 @@ One function per output format; `format_banlist` picks by name.
 
 import json
 
+from ip_utils import build_cdn_matcher, get_cdn_networks, is_valid_public_ip
+
 # How long a CrowdSec ban lasts. Short enough that a stale export ages out on
 # its own if the sync stops running, long enough not to churn decisions.
 CROWDSEC_BAN_DURATION = "4h"
@@ -107,3 +109,16 @@ def format_banlist(fwtype: str, ips: list[str]) -> str:
             f"Unknown firewall type: '{fwtype}'. Available: {', '.join(FORMATS)}"
         )
     return fmt(ips) if ips else ""
+
+
+def render_export(ips, fwtype: str, server_ip: str | None, cdn_providers=()) -> bytes:
+    """Filter IPs and render the response body. Slow: call it off the event loop.
+
+    Raises:
+        ValueError: if fwtype is not a known format.
+    """
+    public_ips = [ip for ip in ips if is_valid_public_ip(ip, server_ip)]
+    if cdn_providers:
+        is_cdn = build_cdn_matcher(get_cdn_networks(cdn_providers))
+        public_ips = [ip for ip in public_ips if not is_cdn(ip)]
+    return format_banlist(fwtype, public_ips).encode("utf-8")

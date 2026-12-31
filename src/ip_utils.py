@@ -9,6 +9,7 @@ configurable via the `ignored_ips` config section — a list of single IPs or
 CIDR ranges. See config.DEFAULT_IGNORED_IPS for the built-in defaults.
 """
 
+import bisect
 import ipaddress
 import threading
 import time
@@ -212,13 +213,32 @@ def get_cdn_networks(providers) -> tuple:
     )
 
 
-def is_cdn_ip(ip_str: str, networks: tuple) -> bool:
-    """True if the IP falls inside one of the given CDN ranges."""
-    try:
-        ip = ipaddress.ip_address(ip_str)
-    except ValueError:
-        return False
-    return any(ip.version == net.version and ip in net for net in networks)
+def build_cdn_matcher(networks):
+    """Return a predicate: does an IP string fall inside one of the CDN ranges?
+
+    Binary search over collapsed ranges, as exports test millions of IPs.
+    """
+    tables = {}
+    for version in (4, 6):
+        nets = list(
+            ipaddress.collapse_addresses(n for n in networks if n.version == version)
+        )
+        tables[version] = (
+            [int(n.network_address) for n in nets],
+            [int(n.broadcast_address) for n in nets],
+        )
+
+    def matches(ip_str: str) -> bool:
+        try:
+            ip = ipaddress.ip_address(ip_str)
+        except ValueError:
+            return False
+        starts, ends = tables[ip.version]
+        value = int(ip)
+        i = bisect.bisect_right(starts, value) - 1
+        return i >= 0 and value <= ends[i]
+
+    return matches
 
 
 # ---------------------------------------------------------------------------

@@ -514,7 +514,7 @@ Publish this instance's banlist on an unauthenticated path and merge lists pulle
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `config.banlist.export_path` | Public banlist download path, e.g. `/public_banlist.txt`. Supports the same `?categories=` / `?fwtype=` / `?max_last_seen_age=` parameters as the main API. Empty = disabled | `""` |
+| `config.banlist.export_path` | Public banlist download path, e.g. `/public_banlist.txt`. Supports the same `?categories=` / `?fwtype=` / `?max_last_seen_age=` parameters as the main API, and also defaults to IPs seen in the last 30 days (`max_last_seen_age=0` for all time). Empty = disabled | `""` |
 | `config.banlist.sources` | Upstream banlist URLs to fetch and merge | `[]` |
 | `config.banlist.refresh_interval` | Seconds between upstream fetches | `3600` |
 
