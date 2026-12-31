@@ -206,14 +206,14 @@ See the [AI Generation documentation](ai_generation.md).
 | Environment Variable | Description | Default |
 |----------------------|-------------|---------|
 | `KRAWL_AI_ENABLED` | Enable AI-generated deception pages | `false` |
-| `KRAWL_AI_PROVIDER` | AI provider (`"openrouter"` or `"openai"`) | `"openrouter"` |
+| `KRAWL_AI_PROVIDER` | AI provider (`"openrouter"`, `"trustedrouter"` or `"openai"`) | `"openrouter"` |
 | `KRAWL_AI_OPENAI_BASE_URL` | Optional OpenAI Base URL for custom API endpoints | `"https://api.openai.com/v1"` |
 | `KRAWL_AI_API_KEY` | API key for AI provider | `None` |
 | `KRAWL_AI_MODEL` | AI model to use for page generation | `"nvidia/nemotron-3-super-120b-a12b:free"` |
 | `KRAWL_AI_TIMEOUT` | Request timeout in seconds for AI API calls | `60` |
 | `KRAWL_AI_MAX_DAILY_REQUESTS` | Max number of AI-generated pages per day (0 = unlimited) | `0` |
 | `KRAWL_AI_PROMPT` | Custom prompt template for AI page generation | Default prompt |
-| `KRAWL_AI_REASONING_ENABLED` | Enable reasoning tokens (OpenRouter reasoning models only) | `false` |
+| `KRAWL_AI_REASONING_ENABLED` | Enable reasoning tokens (OpenRouter and TrustedRouter reasoning models only) | `false` |
 | `KRAWL_AI_REASONING_EFFORT` | Reasoning effort (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`) | `"medium"` |
 
 </details>

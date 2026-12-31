@@ -2,7 +2,7 @@
 
 """
 Generative AI module for dynamic honeypot page generation.
-Supports both OpenRouter and OpenAI APIs for generating HTML responses.
+Supports the OpenRouter, TrustedRouter and OpenAI APIs for generating HTML responses.
 Caches generated pages in the database to avoid redundant API calls.
 """
 
@@ -17,6 +17,9 @@ from typing import NamedTuple
 import aiohttp
 
 logger = logging.getLogger("krawl")
+
+# Used when ai.model is unset: the built-in default is an OpenRouter ":free" model.
+TRUSTEDROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4-flash"
 
 # Cache robots.txt disallowed paths
 _robots_disallowed_cache: list[str] | None = None
@@ -174,26 +177,38 @@ def is_ai_enabled() -> bool:
     return get_config().ai_enabled
 
 
+def _api_key_env_var() -> str:
+    """Env var with the API key, so a key never goes to the other router."""
+    if get_provider() == "trustedrouter":
+        return "TRUSTEDROUTER_API_KEY"
+    return "OPENROUTER_API_KEY"
+
+
 def get_api_key() -> str | None:
-    """API key from the OPENROUTER_API_KEY env var, falling back to config."""
+    """API key from the provider's env var, falling back to config."""
     from config import get_config
 
-    return os.getenv("OPENROUTER_API_KEY") or get_config().ai_api_key
+    return os.getenv(_api_key_env_var()) or get_config().ai_api_key
 
 
 def get_model() -> str:
-    """Model from the OPENROUTER_MODEL env var, falling back to config."""
-    from config import get_config
+    """Model from the provider's env var, falling back to config."""
+    from config import Config, get_config
 
-    return os.getenv("OPENROUTER_MODEL") or get_config().ai_model
+    model = get_config().ai_model
+    if get_provider() == "trustedrouter":
+        if not model or model == Config.ai_model:
+            model = TRUSTEDROUTER_DEFAULT_MODEL
+        return os.getenv("TRUSTEDROUTER_MODEL") or model
+    return os.getenv("OPENROUTER_MODEL") or model
 
 
 def get_provider() -> str:
-    """AI provider ('openrouter' or 'openai'), validated."""
+    """AI provider ('openrouter', 'trustedrouter' or 'openai'), validated."""
     from config import get_config
 
     provider = get_config().ai_provider.lower()
-    if provider not in ("openrouter", "openai"):
+    if provider not in ("openrouter", "trustedrouter", "openai"):
         logger.warning(f"Invalid provider '{provider}', defaulting to openrouter")
         return "openrouter"
     return provider
@@ -401,6 +416,39 @@ async def call_openrouter(
     )
 
 
+async def call_trustedrouter(
+    api_key: str,
+    model: str,
+    prompt: str,
+    timeout: int = 30,
+    reasoning_enabled: bool = False,
+) -> str:
+    """Call TrustedRouter API asynchronously and return the response.
+
+    Args:
+        api_key: TrustedRouter API key
+        model: Model name to use
+        prompt: Prompt to send to the API
+        timeout: Request timeout in seconds
+        reasoning_enabled: Enable reasoning for models that support it
+
+    Returns:
+        Response content from the API
+
+    Raises:
+        RuntimeError: If API call fails
+    """
+    return await _call_api(
+        url="https://api.trustedrouter.com/v1/chat/completions",
+        api_key=api_key,
+        model=model,
+        prompt=prompt,
+        timeout=timeout,
+        provider="TrustedRouter",
+        reasoning_enabled=reasoning_enabled,
+    )
+
+
 async def call_openai(
     api_key: str,
     openai_base_url: str,
@@ -442,7 +490,7 @@ async def _call_api(
     provider: str,
     reasoning_enabled: bool = False,
 ) -> str:
-    """Generic API call handler for both OpenRouter and OpenAI.
+    """Generic API call handler for OpenRouter, TrustedRouter and OpenAI.
 
     Args:
         url: API endpoint URL
@@ -451,7 +499,7 @@ async def _call_api(
         prompt: Prompt text
         timeout: Request timeout
         provider: Provider name for logging
-        reasoning_enabled: Enable reasoning (only for OpenRouter)
+        reasoning_enabled: Enable reasoning (not for OpenAI)
 
     Returns:
         Response content
@@ -470,8 +518,8 @@ async def _call_api(
         ],
     }
 
-    # Add reasoning for OpenRouter only
-    if reasoning_enabled and provider.lower() == "openrouter":
+    # Add reasoning for OpenRouter and TrustedRouter only
+    if reasoning_enabled and provider.lower() in ("openrouter", "trustedrouter"):
         payload["reasoning"] = {"enabled": True}
 
     headers = {
@@ -485,6 +533,9 @@ async def _call_api(
         or os.getenv("OPENAI_APP_NAME")
         or "Krawl Honeypot"
     )
+    if provider == "TrustedRouter":
+        # The settings above belong to the other providers.
+        site_url, app_name = None, "Krawl Honeypot"
     if site_url:
         headers["HTTP-Referer"] = site_url
     if app_name:
@@ -613,7 +664,7 @@ async def generate_html_for_path(path: str, query: str = "") -> GeneratedReply:
     api_key = get_api_key()
     if not api_key:
         logger.warning(
-            "OpenRouter API key not set in config or OPENROUTER_API_KEY env var, AI generation disabled"
+            f"AI API key not set in config or {_api_key_env_var()} env var, AI generation disabled"
         )
         return GeneratedReply(
             "<html><body><h1>404 Not Found</h1></body></html>",
@@ -673,6 +724,14 @@ async def generate_html_for_path(path: str, query: str = "") -> GeneratedReply:
                 model=model,
                 prompt=prompt,
                 timeout=timeout,
+            )
+        elif provider == "trustedrouter":
+            html_content = await call_trustedrouter(
+                api_key=api_key,
+                model=model,
+                prompt=prompt,
+                timeout=timeout,
+                reasoning_enabled=reasoning_enabled,
             )
         else:  # openrouter
             html_content = await call_openrouter(

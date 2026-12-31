@@ -25,7 +25,7 @@ RULE_NAME = re.compile(r"^\s*(?:(?:private|global)\s+)*rule\s+(\w+)", re.M)
 ENUMS = {
     "mode": ["standalone", "scalable"],
     "logging.level": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-    "ai.provider": ["openrouter", "openai"],
+    "ai.provider": ["openrouter", "trustedrouter", "openai"],
     "ai.reasoning.effort": ["none", "minimal", "low", "medium", "high", "xhigh"],
 }
 # Keys config.yaml only shows commented out.

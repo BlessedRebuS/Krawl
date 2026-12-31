@@ -292,7 +292,7 @@ data:
       - fe80::/10        # IPv6 link-local
     ai:
       enabled: false
-      provider: "openrouter"  # "openrouter" or "openai". Use "openai" for OpenAI-compatible endpoints such as Ollama or llama.cpp.
+      provider: "openrouter"  # "openrouter", "trustedrouter" or "openai". Use "openai" for OpenAI-compatible endpoints such as Ollama or llama.cpp.
       openai_base_url: "https://api.openai.com/v1"  # Set to your OpenAI-compatible endpoint, e.g. http://krawl-ollama:8080/v1 or http://krawl-llamacpp:8080/v1
       model: null
       api_key: null

@@ -385,13 +385,13 @@ The IP Insight page draws them as the radar above, with each category's score be
 
 ## AI-Generated Deception Pages
 
-Krawl can automatically generate realistic deception pages using AI models from **OpenRouter**, **OpenAI**, or any OpenAI-compatible engine such as **Ollama** or **llama.cpp**. This feature creates unique, plausible honeypot pages on-the-fly to deceive attackers without manual page creation.
+Krawl can automatically generate realistic deception pages using AI models from **OpenRouter**, **TrustedRouter**, **OpenAI**, or any OpenAI-compatible engine such as **Ollama** or **llama.cpp**. This feature creates unique, plausible honeypot pages on-the-fly to deceive attackers without manual page creation.
 
 **Key Features:**
 - **Dynamic Generation**: Creates unique HTML pages for any request path
 - **Smart Caching**: Caches generated pages to avoid redundant API calls
 - **Daily Rate Limiting**: Control API costs with configurable request limits
-- **Multiple Providers**: OpenRouter (free options), OpenAI, or a local OpenAI-compatible engine
+- **Multiple Providers**: OpenRouter (free options), TrustedRouter, OpenAI, or a local OpenAI-compatible engine
 - **Graceful Fallback**: Falls back to standard honeypot when disabled or limit reached
 - **Cached Serving**: Previously generated pages served even when AI is disabled
 

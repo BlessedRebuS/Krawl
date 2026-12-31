@@ -335,14 +335,14 @@ config:
     - fe80::/10        # IPv6 link-local
   ai:
     enabled: false
-    provider: "openrouter"  # "openrouter" or "openai". Use "openai" for OpenAI-compatible endpoints such as Ollama or llama.cpp.
+    provider: "openrouter"  # "openrouter", "trustedrouter" or "openai". Use "openai" for OpenAI-compatible endpoints such as Ollama or llama.cpp.
     openai_base_url: "https://api.openai.com/v1"  # Set to your OpenAI-compatible endpoint, e.g.http://krawl-llm:8080/v1
-    api_key: null # set your OpenAI or OpenRouter API key here
+    api_key: null # set your OpenAI, OpenRouter or TrustedRouter API key here
     model: null  # for example nvidia/nemotron-3-super-120b-a12b:free or gpt-5.1-mini
     timeout: 300  # Request timeout in seconds for API calls
     max_daily_requests: 100  # Limit the number of AI-generated responses per day
     reasoning:
-      enabled: false # only supported for OpenRouter's models with reasoning capabilities
+      enabled: false # only supported for OpenRouter's and TrustedRouter's models with reasoning capabilities
       effort: "medium"  # "none", "minimal", "low", "medium", "high", "xhigh" (doc: https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
     prompt: |
       You are a real web server. Return the response body for this request, and
