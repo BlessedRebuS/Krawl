@@ -209,7 +209,7 @@ generated_pages_today = Gauge(
 # system
 ips_needing_reevaluation = Gauge(
     "ips_needing_reevaluation",
-    "IPs currently flagged for reevaluation by the analyzer",
+    "IPs waiting to be analysed",
     namespace="krawl",
     registry=REGISTRY,
 )
@@ -249,7 +249,7 @@ def refresh_system(db) -> None:
     if not _enabled():
         return
     try:
-        ips_needing_reevaluation.set(len(db.ip_stats.get_ips_needing_reevaluation()))
+        ips_needing_reevaluation.set(db.ip_stats.count_ips_needing_reevaluation())
     except Exception as e:
         app_logger.error(f"refresh_system: ips_needing_reevaluation failed: {e}")
     try:

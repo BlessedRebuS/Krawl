@@ -53,7 +53,7 @@ Point-in-time values. `krawl_clients_total` is recomputed live at scrape time; t
 |--------|-------------|
 | `krawl_clients_total` | Number of IPs per classification `category` (`attacker`, `good_crawler`, `bad_crawler`, `regular_user`) |
 | `krawl_generated_pages_today` | AI deception pages generated today |
-| `krawl_ips_needing_reevaluation` | IPs currently flagged for reevaluation by the analyzer |
+| `krawl_ips_needing_reevaluation` | IPs waiting to be analysed, including those still active |
 | `krawl_unenriched_ips` | IPs awaiting geolocation/reputation enrichment (capped at 1000) |
 | `krawl_auth_locked_ips` | IPs currently locked out from dashboard authentication |
 | `krawl_timed_out_ips` | IPs currently serving an automatic rate-limit time-ban |

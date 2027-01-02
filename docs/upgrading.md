@@ -1,5 +1,19 @@
 # Upgrading
 
+## From 3.1.1 to 3.1.2: IPs are re-scored on new activity
+
+The daily `flag-stale-ips` task is gone. On large databases it locked millions of
+rows at 08:00 and could make every pod answer 503. An IP is now re-scored after any
+new request, once it has been quiet for a minute. See
+[Algorithms](algorithms.md#ip-evaluation).
+
+- `retention.re-evaluate-interval` and `KRAWL_RETENTION_REEVALUATE_INTERVAL` are
+  removed. An existing value is ignored.
+- Expect more `bad_crawler` IPs, and longer exports that include them: requests made
+  after an IP's first score now count.
+- A first-time attacker is categorised 1 to 2 minutes after it goes quiet, or after
+  about 10 if it never does. A returning one is still categorised within a minute.
+
 ## From 3.1.0 to 3.1.1: exports default to the last 30 days
 
 `/api/export-ips` and the public banlist (`banlist.export_path`) now leave out
@@ -39,7 +53,6 @@ separate window for each kind of data:
 retention:
   non-suspicious: 30d
   recheck-suspicious: 30d
-  re-evaluate-interval: 5d
   uninteresting: 7d     # new: random-path crawler GETs
   overall: null         # new: optional hard cap on all data
 ```

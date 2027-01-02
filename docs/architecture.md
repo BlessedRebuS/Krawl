@@ -64,7 +64,6 @@ Krawl/
 │   ├── tasks/                    # APScheduler background jobs (auto-discovered)
 │   │   ├── analyze_ips.py        # IP categorization scoring (docs/algorithms.md)
 │   │   ├── fetch_ip_rep.py       # Geolocation + blocklist enrichment
-│   │   ├── flag_stale_ips.py     # Flag stale IPs for reevaluation
 │   │   ├── flush_access_logs.py  # Drain the access-log write buffer
 │   │   ├── metrics_flush.py      # Persist metric counters
 │   │   ├── dashboard_warmup.py   # Pre-compute dashboard data
@@ -329,7 +328,6 @@ In scalable mode, "one pod" tasks run on a single pod per occurrence; see
 | `prune-uninteresting` | Every 4 h | One pod | Delete random-path crawler GETs past `retention.uninteresting` |
 | `dump-krawl-data` | `backups.cron` | One pod | Export database backups (opt-in) |
 | `db-cleanup` | Daily 03:00 | One pod | Purge ignored IPs (and IPv6 rows if configured), clear expired bans |
-| `flag-stale-ips` | Daily 08:00 | One pod | Flag stale IPs for re-evaluation by the analyzer |
 | `pre-retention-cleanup` | Daily 08:30 | One pod | Re-check old suspicious logs against current rules |
 | `db-retention` | Daily 09:00 | One pod | Delete records past their retention window |
 | `purge` | Never scheduled | Serving pod | Database purge, run from the dashboard maintenance panel |
@@ -370,7 +368,6 @@ database:
 retention:
   non-suspicious: 30d
   recheck-suspicious: 30d
-  re-evaluate-interval: 5d
   uninteresting: 7d
   overall: null
 
