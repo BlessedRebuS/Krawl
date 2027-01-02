@@ -13,7 +13,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
 spec:
   podSelector:
     matchLabels:
@@ -53,7 +53,7 @@ spec:
     #   labels:
     #     app.kubernetes.io/name: krawl
     #     app.kubernetes.io/instance: krawl
-    #     app.kubernetes.io/version: "3.1.1"
+    #     app.kubernetes.io/version: "3.1.2"
     #     app.kubernetes.io/component: llm
     # spec:
     #   accessModes:
@@ -70,7 +70,7 @@ spec:
     #   labels:
     #     app.kubernetes.io/name: krawl
     #     app.kubernetes.io/instance: krawl
-    #     app.kubernetes.io/version: "3.1.1"
+    #     app.kubernetes.io/version: "3.1.2"
     #     app.kubernetes.io/component: llm
     # spec:
     #   type: ClusterIP
@@ -92,7 +92,7 @@ spec:
     #   labels:
     #     app.kubernetes.io/name: krawl
     #     app.kubernetes.io/instance: krawl
-    #     app.kubernetes.io/version: "3.1.1"
+    #     app.kubernetes.io/version: "3.1.2"
     #     app.kubernetes.io/component: llm
     # spec:
     #   replicas: 1
@@ -153,7 +153,7 @@ spec:
     #   labels:
     #     app.kubernetes.io/name: krawl
     #     app.kubernetes.io/instance: krawl
-    #     app.kubernetes.io/version: "3.1.1"
+    #     app.kubernetes.io/version: "3.1.2"
     #     app.kubernetes.io/component: llm
     # spec:
     #   replicas: 1
@@ -193,7 +193,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
 data:
   config.yaml: |
     # Krawl Honeypot Configuration
@@ -345,7 +345,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
 data:
   custom_page.html: |
     <!DOCTYPE html>
@@ -371,7 +371,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
 type: Opaque
 stringData:
   # Default password: change it before the first apply. On a running install change it
@@ -387,7 +387,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
     app.kubernetes.io/component: postgres
 spec:
   accessModes:
@@ -405,7 +405,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
     app.kubernetes.io/component: redis
 spec:
   accessModes:
@@ -423,7 +423,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
     app.kubernetes.io/component: postgres
 spec:
   type: ClusterIP
@@ -445,7 +445,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
     app.kubernetes.io/component: redis
 spec:
   type: ClusterIP
@@ -467,7 +467,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Local
@@ -492,7 +492,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
 spec:
   replicas: 1
   strategy:
@@ -523,7 +523,7 @@ spec:
           allowPrivilegeEscalation: false
           capabilities:
             drop: ["ALL"]
-        image: "ghcr.io/blessedrebus/krawl:3.1.1"
+        image: "ghcr.io/blessedrebus/krawl:3.1.2"
         imagePullPolicy: Always
         ports:
         - name: http
@@ -653,7 +653,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
     app.kubernetes.io/component: postgres
 spec:
   serviceName: postgres
@@ -742,7 +742,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
     app.kubernetes.io/component: redis
 spec:
   serviceName: redis
@@ -808,7 +808,7 @@ metadata:
   labels:
     app.kubernetes.io/name: krawl
     app.kubernetes.io/instance: krawl
-    app.kubernetes.io/version: "3.1.1"
+    app.kubernetes.io/version: "3.1.2"
 spec:
   ingressClassName: traefik
   rules:

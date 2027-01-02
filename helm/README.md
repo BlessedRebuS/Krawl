@@ -15,7 +15,7 @@ A Helm chart for deploying the Krawl honeypot application on Kubernetes.
 
 ```bash
 helm install krawl oci://ghcr.io/blessedrebus/krawl-chart \
-  --version 3.1.1 \
+  --version 3.1.2 \
   --namespace krawl-system \
   --create-namespace \
   -f values.yaml  # optional
@@ -608,7 +608,7 @@ kubectl get secret krawl-server -n krawl-system \
 ### Scalable with bundled PostgreSQL and Redis (default)
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.1 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.2 \
   --set replicaCount=3 \
   --set postgres.password=your-password \
   --set redis.password=your-redis-password \
@@ -618,7 +618,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.1 \
 ### Scalable with external PostgreSQL and Redis
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.1 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.2 \
   --set replicaCount=3 \
   --set postgres.enabled=false \
   --set postgres.host=your-postgres-host \
@@ -632,7 +632,7 @@ helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.1 \
 ### Standalone with custom settings
 
 ```bash
-helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.1 \
+helm install krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.2 \
   --set mode=standalone \
   --set postgres.enabled=false \
   --set redis.enabled=false \
@@ -654,7 +654,7 @@ helm upgrade krawl ./helm \
 ## Upgrading
 
 ```bash
-helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.1 -f values.yaml
+helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.2 -f values.yaml
 ```
 
 ### PostgreSQL password
@@ -664,7 +664,7 @@ and changing just the value locks Krawl out. To change it on a running install:
 
 ```bash
 kubectl exec -it -n krawl-system statefulset/krawl-postgres -- psql -U krawl -d krawl -c '\password krawl'
-helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.1 -f values.yaml \
+helm upgrade krawl oci://ghcr.io/blessedrebus/krawl-chart --version 3.1.2 -f values.yaml \
   --set postgres.password=the-same-new-password
 ```
 
