@@ -821,8 +821,7 @@ class DatabaseManager:
 
         ip_stats.total_requests += 1
         ip_stats.last_seen = now
-        if is_suspicious:
-            ip_stats.need_reevaluation = True
+        ip_stats.need_reevaluation = True
 
         if is_honeypot_trigger and not ip_stats.has_triggered_honeypot:
             ip_stats.has_triggered_honeypot = True

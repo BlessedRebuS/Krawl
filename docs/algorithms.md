@@ -15,10 +15,11 @@ banlist exports and the dashboard.
 ![The Behaviour panel of IP Insight: the signals as a radar, and each category's score](img/ip-reputation.png)
 
 **When.** `analyze-ips` runs every minute and takes up to `tasks.analyze_ips_batch`
-IPs (default 2000): those never analysed, then those flagged `need_reevaluation`,
-oldest analysis first. `flag-stale-ips` (daily) flags IPs seen within
-`retention.non-suspicious` whose last analysis is older than
-`retention.re-evaluate-interval`. Manually categorised IPs are never re-flagged.
+IPs (default 2000): those never analysed, then those that sent a request since their
+last analysis, oldest analysis first. An IP is taken once it has been quiet for 1
+minute, so a whole visit counts. If its last score is over 10 minutes old it is taken
+while still active too, then again once it goes quiet. Idle IPs keep their category, so a changed weight or threshold applies to
+an IP after its next request. Manually categorised IPs are never re-scored.
 
 **Inputs.** The IP's access logs from the last 30 days, at most 10,000 rows.
 

@@ -46,7 +46,7 @@ def test_queue_rotates_and_drains():
                 ip=f"{10 + i % 200}.0.113.{i}",
                 total_requests=1,
                 first_seen=now,
-                last_seen=now - timedelta(seconds=i),
+                last_seen=now - timedelta(minutes=2, seconds=i),
                 last_analysis=None,
                 need_reevaluation=False,
             )

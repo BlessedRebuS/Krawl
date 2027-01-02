@@ -239,7 +239,6 @@ data:
     retention:
       non-suspicious: 30d
       recheck-suspicious: 30d
-      re-evaluate-interval: 5d
       uninteresting: 7d
       overall: null
     behavior:

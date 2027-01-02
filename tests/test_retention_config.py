@@ -71,7 +71,6 @@ def test_defaults_from_empty_config():
     cfg = _load("{}\n")
     assert cfg.retention_non_suspicious == timedelta(days=30)
     assert cfg.retention_recheck_suspicious == timedelta(days=30)
-    assert cfg.retention_reevaluate_interval == timedelta(days=5)
     assert cfg.retention_uninteresting == timedelta(days=7)
     assert cfg.retention_overall is None
 

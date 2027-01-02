@@ -34,6 +34,16 @@ _MAX_BAN_MULTIPLIER = 1024
 # How long after its last request an IP is still worth a VPNDetection lookup.
 VPN_CHECK_WINDOW = timedelta(hours=1)
 
+# Longer than the 30s access-log buffer, so a whole visit is scored at once.
+SCORE_QUIET = timedelta(minutes=1)
+# An active IP is scored anyway when its last score is older than this.
+SCORE_MAX_WAIT = timedelta(minutes=10)
+
+_PENDING_SCORE = (
+    or_(IpStats.need_reevaluation, IpStats.last_analysis.is_(None)),
+    IpStats.manual_category.isnot(True),
+)
+
 
 def _publish_ban_change(sanitized_ip: str, banned: bool) -> None:
     """Make a manual ban/unban visible to the two caches in front of the query.
@@ -421,6 +431,7 @@ class IpStatsRepo:
                 ip=sanitized_ip, total_requests=0, first_seen=now, last_seen=now
             )
             session.add(ip_stats)
+            session.flush()
 
         # Check if category has changed and record it
         old_category = ip_stats.category
@@ -434,7 +445,8 @@ class IpStatsRepo:
         ip_stats.category = category
         ip_stats.category_scores = category_scores
         ip_stats.last_analysis = last_analysis
-        ip_stats.need_reevaluation = False
+        # Evaluated by the UPDATE, so a request made during scoring is not lost.
+        ip_stats.need_reevaluation = IpStats.last_seen > last_analysis - SCORE_QUIET
 
         try:
             session.commit()
@@ -483,7 +495,10 @@ class IpStatsRepo:
         session = self._db.session
         try:
             session.query(IpStats).filter(IpStats.ip == sanitize_ip(ip)).update(
-                {IpStats.last_analysis: when, IpStats.need_reevaluation: False},
+                {
+                    IpStats.last_analysis: when,
+                    IpStats.need_reevaluation: IpStats.last_seen > when - SCORE_QUIET,
+                },
                 synchronize_session=False,
             )
             session.commit()
@@ -739,7 +754,8 @@ class IpStatsRepo:
 
         Includes IPs never analysed at all (last_analysis IS NULL) — that is
         what keeps newly seen addresses from staying uncategorised — as well as
-        those explicitly flagged.
+        those flagged by a request since their last analysis. Both wait until
+        the IP is quiet for SCORE_QUIET or its last score is SCORE_MAX_WAIT old.
 
         Ordering matters as much as the filter. The caller can only afford a
         fixed number per run, and it used to take them with
@@ -756,15 +772,18 @@ class IpStatsRepo:
         — millions of addresses after a flood — just for the caller to discard
         all but a couple of thousand.
         """
+        now = datetime.now()
         session = self._db.session
         try:
             query = (
                 session.query(IpStats.ip)
                 .filter(
+                    *_PENDING_SCORE,
                     or_(
-                        IpStats.need_reevaluation,
-                        IpStats.last_analysis.is_(None),
-                    )
+                        IpStats.last_seen <= now - SCORE_QUIET,
+                        func.coalesce(IpStats.last_analysis, IpStats.first_seen)
+                        <= now - SCORE_MAX_WAIT,
+                    ),
                 )
                 .order_by(
                     # `IS NULL DESC` rather than NULLS FIRST: works on both
@@ -780,73 +799,13 @@ class IpStatsRepo:
         finally:
             self._db.close_session()
 
-    def flag_stale_ips_for_reevaluation(self) -> int:
-        """
-        Flag IPs for reevaluation where:
-        - last_seen is within retention.non-suspicious
-        - last_analysis is older than retention.re-evaluate-interval
-
-        Returns:
-            Number of IPs flagged for reevaluation
-        """
-        from config import get_config
-
+    def count_ips_needing_reevaluation(self) -> int:
+        """IPs waiting to be analysed, including those still active."""
         session = self._db.session
         try:
-            now = datetime.now()
-            config = get_config()
-            last_seen_cutoff = now - config.retention_non_suspicious
-            last_analysis_cutoff = now - config.retention_reevaluate_interval
-
-            count = (
-                session.query(IpStats)
-                .filter(
-                    IpStats.last_seen >= last_seen_cutoff,
-                    IpStats.last_analysis <= last_analysis_cutoff,
-                    # `not <column>` is Python truthiness: it collapsed to False,
-                    # so this update matched nothing and never flagged an IP.
-                    IpStats.need_reevaluation.isnot(True),
-                    IpStats.manual_category.isnot(True),
-                )
-                .update(
-                    {IpStats.need_reevaluation: True},
-                    synchronize_session=False,
-                )
+            return (
+                session.query(func.count(IpStats.ip)).filter(*_PENDING_SCORE).scalar()
             )
-            session.commit()
-            return count
-        except Exception:
-            session.rollback()
-            raise
-        finally:
-            self._db.close_session()
-
-    def flag_all_ips_for_reevaluation(self) -> int:
-        """
-        Flag ALL IPs for reevaluation, regardless of staleness.
-        Skips IPs that have a manual category set.
-
-        Returns:
-            Number of IPs flagged for reevaluation
-        """
-        session = self._db.session
-        try:
-            count = (
-                session.query(IpStats)
-                .filter(
-                    IpStats.need_reevaluation.isnot(True),
-                    IpStats.manual_category.isnot(True),
-                )
-                .update(
-                    {IpStats.need_reevaluation: True},
-                    synchronize_session=False,
-                )
-            )
-            session.commit()
-            return count
-        except Exception:
-            session.rollback()
-            raise
         finally:
             self._db.close_session()
 

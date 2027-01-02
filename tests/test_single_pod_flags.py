@@ -29,7 +29,6 @@ EXPECTED_SINGLE_POD = {
     "extract-captured-files",
     "extract-request-metadata",
     "fetch-ip-rep",
-    "flag-stale-ips",
     "hash-payloads",
     "pre-retention-cleanup",
     "prune-uninteresting",

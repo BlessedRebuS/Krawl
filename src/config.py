@@ -268,7 +268,6 @@ class Config:
     # database_retention_days stays for KRAWL_DATABASE_RETENTION_DAYS back-compat.
     retention_non_suspicious: timedelta = timedelta(days=30)
     retention_recheck_suspicious: timedelta = timedelta(days=30)
-    retention_reevaluate_interval: timedelta = timedelta(days=5)
     retention_uninteresting: timedelta = timedelta(days=7)
     retention_overall: timedelta | None = None
 
@@ -609,10 +608,6 @@ class Config:
                 retention.get("recheck-suspicious"), legacy_retention
             )
             or legacy_retention,
-            retention_reevaluate_interval=parse_duration(
-                retention.get("re-evaluate-interval"), timedelta(days=5)
-            )
-            or timedelta(days=5),
             retention_uninteresting=parse_duration(
                 retention.get("uninteresting"), timedelta(days=7)
             )

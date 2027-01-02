@@ -21,7 +21,7 @@ def _ip(session, ip, **fields):
             ip=ip,
             total_requests=110,
             first_seen=now,
-            last_seen=now,
+            last_seen=now - timedelta(minutes=2),
             last_analysis=None,
             need_reevaluation=True,
             **fields,

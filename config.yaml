@@ -108,7 +108,6 @@ database:
 retention:
   non-suspicious: 30d        # Non-suspicious logs, clean IPs and their category history
   recheck-suspicious: 30d    # Age at which suspicious logs are re-checked against current rules
-  re-evaluate-interval: 5d   # Re-score IPs whose last analysis is older than this
   uninteresting: 7d          # Random-path GETs from crawlers, deleted after this
   overall: null              # Hard cap on ALL data, attack evidence included. null = keep forever
 
